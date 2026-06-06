@@ -1,0 +1,1801 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIMON v3.1 — Simulasi Monte Carlo Makroekonomi Regional</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#080d18;--card:#131c2e;--card2:#1a2540;
+  --border:rgba(100,160,255,0.1);--b2:rgba(100,160,255,0.22);
+  --acc:#4a9eff;--g:#00e5a0;--a:#ffb547;--r:#ff6b6b;--p:#b47fff;--c:#00d4ff;
+  --text:#cfd8e8;--muted:#4e6a88;--mono:'Courier New',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:13px;line-height:1.5}
+
+/* ── HEADER ── */
+#hdr{background:linear-gradient(135deg,#070c17,#0d1829);border-bottom:1px solid var(--border);padding:10px 16px 0;display:flex;align-items:stretch;justify-content:space-between}
+.brand{display:flex;align-items:baseline;gap:8px;padding-bottom:10px}
+.logo{font-size:20px;font-weight:700;letter-spacing:4px;color:var(--acc);font-family:var(--mono)}
+.ver{font-size:10px;color:var(--acc);background:rgba(74,158,255,.1);padding:2px 6px;border-radius:8px;border:1px solid rgba(74,158,255,.2)}
+.tabs{display:flex;gap:1px;flex-wrap:wrap}
+.tab{padding:6px 10px;font-size:10px;border:none;cursor:pointer;background:transparent;color:var(--muted);border-radius:4px 4px 0 0;transition:all .15s;white-space:nowrap;border-bottom:2px solid transparent}
+.tab.active{color:var(--acc);border-bottom:2px solid var(--acc);background:rgba(74,158,255,.06)}
+.tab:hover:not(.active){color:var(--text);background:rgba(255,255,255,.03)}
+#doc-btn{padding:6px 12px;background:rgba(180,127,255,.12);border:0.5px solid rgba(180,127,255,.3);color:var(--p);border-radius:6px;cursor:pointer;font-size:10px;font-weight:600;margin:auto 0 8px;transition:all .15s;white-space:nowrap}
+#doc-btn:hover{background:rgba(180,127,255,.22)}
+
+/* ── LAYOUT ── */
+#body{padding:14px;background:#090e1a;min-height:calc(100vh - 80px)}
+.panel{display:none}.panel.active{display:block}
+.tcol{display:grid;grid-template-columns:282px 1fr;gap:13px;align-items:start}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:11px}
+.five{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:11px}
+.pens-wrap{display:grid;grid-template-columns:275px 1fr;height:calc(100vh - 100px)}
+.pens-l{background:#0b1120;border-right:1px solid var(--border);overflow-y:auto}
+.pens-r{overflow-y:auto;padding:13px}
+
+/* ── CONFIG ── */
+.cfg{background:var(--card);border:0.5px solid var(--border);border-radius:8px;padding:13px}
+.cfg h3{font-size:9px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);margin-bottom:11px}
+.field{margin-bottom:8px}
+.field label{display:block;font-size:10px;color:var(--muted);margin-bottom:2px}
+.field input,.field select{width:100%;background:#060b14;border:0.5px solid rgba(74,158,255,.15);border-radius:4px;color:var(--text);padding:5px 8px;font-size:11px;outline:none;font-family:var(--mono)}
+.field input:focus,.field select:focus{border-color:var(--acc)}
+.srow{display:flex;align-items:center;gap:6px;margin-bottom:7px}
+.srow label{font-size:10px;color:var(--muted);flex:1;min-width:80px;line-height:1.4}
+.srow input[type=range]{flex:1;accent-color:var(--acc)}
+.sv{font-size:10px;font-family:var(--mono);color:var(--acc);min-width:44px;text-align:right;font-weight:600}
+.run{width:100%;padding:8px;background:var(--acc);color:#fff;border:none;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;margin-top:5px;letter-spacing:.4px;transition:all .18s}
+.run:hover{background:#5faaff;transform:translateY(-1px)}.run:active{transform:scale(.98)}
+.sbtn{width:100%;padding:5px;background:transparent;color:var(--acc);border:0.5px solid var(--acc);border-radius:5px;font-size:10px;cursor:pointer;margin-top:4px;transition:all .18s}
+.sbtn:hover{background:rgba(74,158,255,.07)}
+.prog-w{background:#040810;border-radius:2px;height:3px;overflow:hidden;margin:4px 0}
+.prog{height:100%;background:var(--acc);width:0%;transition:width .07s;border-radius:2px}
+
+/* ── METRIC CARDS ── */
+.mc{background:var(--card);border:0.5px solid var(--border);border-radius:7px;padding:10px}
+.mc .ml{font-size:9px;color:var(--muted);letter-spacing:.6px;text-transform:uppercase;margin-bottom:2px}
+.mc .mv{font-size:17px;font-weight:700;font-family:var(--mono)}
+.mc .ms{font-size:9px;color:var(--muted);margin-top:1px}
+.mb{color:var(--acc)}.mg{color:var(--g)}.ma{color:var(--a)}.mr{color:var(--r)}.mp{color:var(--p)}
+
+/* ── CHART WRAP ── */
+.cw{background:var(--card);border:0.5px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px}
+.ct{font-size:9px;color:var(--muted);letter-spacing:.9px;text-transform:uppercase;margin-bottom:8px}
+
+/* ── PROBABILITY PANEL ── */
+.prob-panel{background:rgba(74,158,255,.04);border:0.5px solid rgba(74,158,255,.2);border-radius:8px;padding:12px;margin-bottom:10px}
+.prob-title{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--acc);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.prob-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.prob-item{background:#04080f;border:0.5px solid var(--border);border-radius:6px;padding:9px}
+.prob-item .pi-label{font-size:9px;color:var(--muted);margin-bottom:4px}
+.prob-item .pi-val{font-size:20px;font-weight:700;font-family:var(--mono)}
+.prob-item .pi-desc{font-size:9px;color:var(--muted);margin-top:3px;line-height:1.4}
+.prob-bar-wrap{margin-top:8px}
+.prob-bar-label{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-bottom:2px}
+.prob-bar-track{background:#04080f;border-radius:3px;height:10px;overflow:hidden;position:relative}
+.prob-bar-fill{height:100%;border-radius:3px;transition:width .7s;position:relative}
+.prob-bar-fill::after{content:attr(data-pct);position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:8px;color:#fff;font-weight:600;white-space:nowrap}
+.prob-scenario{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.ps-badge{padding:5px 10px;border-radius:5px;font-size:10px;font-weight:600;font-family:var(--mono);text-align:center;min-width:80px}
+
+/* ── INTERPRETATION PANEL ── */
+.interp{background:rgba(0,229,160,.03);border:0.5px solid rgba(0,229,160,.18);border-radius:8px;padding:12px;margin-bottom:10px}
+.interp-hdr{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none}
+.interp-hdr h4{font-size:9px;color:var(--g);letter-spacing:1px;text-transform:uppercase;margin:0}
+.interp-body{display:none;margin-top:9px}
+.interp-body.open{display:block}
+.tip{display:flex;gap:8px;align-items:flex-start;margin:6px 0;padding:7px 9px;background:rgba(0,229,160,.04);border-radius:5px}
+.ti{font-size:14px;flex-shrink:0}
+.tt{font-size:11px;color:var(--muted);line-height:1.55}
+.tt b{color:var(--text)}
+.tt em{color:var(--g);font-style:normal}
+
+/* ── THEORY BOX ── */
+.theory{background:rgba(74,158,255,.04);border:0.5px solid rgba(74,158,255,.18);border-radius:8px;padding:12px;margin-bottom:10px}
+.theory-hdr{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none}
+.theory-hdr h4{font-size:9px;color:var(--acc);letter-spacing:1px;text-transform:uppercase;margin:0}
+.theory-body{display:none;margin-top:9px}
+.theory-body.open{display:block}
+.formula{background:#04080f;border:0.5px solid var(--border);border-radius:4px;padding:8px 10px;font-family:var(--mono);font-size:11px;color:var(--acc);margin:6px 0;overflow-x:auto;white-space:pre;line-height:1.7}
+.theory-body p{font-size:11px;color:var(--muted);line-height:1.6;margin-bottom:6px}
+.theory-body h5{font-size:10px;color:var(--text);margin:8px 0 3px;font-weight:600}
+.ref{font-size:10px;color:var(--muted);border-top:0.5px solid var(--border);margin-top:7px;padding-top:5px;font-style:italic}
+.warn{background:rgba(255,181,71,.06);border:0.5px solid rgba(255,181,71,.22);border-radius:6px;padding:9px 11px;font-size:11px;color:var(--a);margin:8px 0;line-height:1.6}
+
+/* ── MISC ── */
+.ph{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:200px;color:var(--muted);font-size:11px;gap:8px;border:0.5px dashed var(--border);border-radius:8px}
+.bdg{display:inline-block;padding:2px 7px;border-radius:3px;font-size:9px;font-weight:500;margin:1px}
+.bo{background:rgba(0,229,160,.12);color:var(--g)}.bb{background:rgba(74,158,255,.12);color:var(--acc)}
+.bp{background:rgba(255,107,107,.12);color:var(--r)}.bw{background:rgba(255,181,71,.12);color:var(--a)}
+.bpp{background:rgba(180,127,255,.12);color:var(--p)}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:10px}
+.tbl th{position:sticky;top:0;padding:5px 7px;font-size:9px;color:var(--muted);border-bottom:0.5px solid rgba(74,158,255,.25);font-weight:500;text-align:left;background:var(--card);z-index:2}
+.tbl td{padding:4px 7px;border-bottom:0.5px solid rgba(74,158,255,.04)}
+.tbl tr:hover td{background:rgba(74,158,255,.02)}
+.num{font-family:var(--mono)}
+.tw{overflow-y:auto;max-height:280px;overflow-x:auto}
+.db{margin:3px 0}.db-h{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-bottom:2px}
+.db-t{background:#040810;border-radius:2px;height:5px;overflow:hidden}
+.db-f{height:100%;border-radius:2px;transition:width .5s}
+.ipm-g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ic{background:#04080f;border:0.5px solid var(--border);border-radius:5px;padding:7px}
+.ic .il{font-size:9px;color:var(--muted);margin-bottom:2px}
+.ic .iv{font-size:13px;font-weight:600;font-family:var(--mono)}
+.ig{margin-top:3px;background:var(--card);border-radius:2px;height:3px;overflow:hidden}
+.igf{height:100%;border-radius:2px;transition:width .7s}
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-bottom:8px}
+.si{background:#04080f;border:0.5px solid var(--border);border-radius:3px;padding:4px 6px;cursor:pointer;transition:all .12s;font-size:9px}
+.si:hover{border-color:var(--acc)}.si.on{border-color:var(--acc);background:rgba(74,158,255,.06)}
+.si .sn{color:var(--text)}.si .ss{color:var(--muted);font-family:var(--mono)}
+.upz{border:1.5px dashed var(--b2);border-radius:6px;padding:10px;text-align:center;cursor:pointer;transition:all .18s;background:rgba(74,158,255,.02);margin-bottom:7px}
+.upz:hover{border-color:var(--acc);background:rgba(74,158,255,.05)}
+.upz input{display:none}
+.rr{display:flex;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:0.5px solid rgba(255,255,255,.03);font-size:10px}
+.rn{color:var(--muted)}.rv{font-family:var(--mono);font-size:10px;font-weight:600}
+.pens-sec{padding:10px;border-bottom:0.5px solid var(--border)}
+.stitle{font-size:9px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);margin-bottom:6px;padding-bottom:3px;border-bottom:0.5px solid var(--border)}
+.ptbl{width:100%;border-collapse:collapse;font-size:10px}
+.ptbl th{padding:3px 4px;font-size:9px;color:var(--muted);border-bottom:0.5px solid var(--border);text-align:left}
+.ptbl td{padding:2px 3px;border-bottom:0.5px solid rgba(74,158,255,.03)}
+.ptbl input{width:100%;background:#04080f;border:0.5px solid rgba(74,158,255,.1);border-radius:2px;color:var(--text);padding:2px 4px;font-size:10px;font-family:var(--mono);outline:none}
+.ptbl input:focus{border-color:var(--acc)}
+.up{color:var(--g)}.dn{color:var(--r)}
+.mc-band{background:rgba(180,127,255,.05);border:0.5px solid rgba(180,127,255,.2);border-radius:7px;padding:10px;margin-top:7px}
+.mc-band h5{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--p);margin-bottom:6px}
+.gini-g{height:7px;background:#050a12;border-radius:3px;overflow:hidden;margin:3px 0}
+.gini-f{height:100%;border-radius:3px;transition:width .7s}
+.tbtn{padding:3px 7px;font-size:9px;border:0.5px solid var(--border);border-radius:3px;cursor:pointer;background:transparent;color:var(--muted);transition:all .15s}
+.tbtn.on{background:rgba(74,158,255,.1);border-color:var(--acc);color:var(--acc)}
+.sens-bar{display:flex;align-items:center;gap:7px;margin:4px 0}
+.sens-lbl{font-size:10px;color:var(--muted);min-width:120px}
+.sens-track{flex:1;height:7px;background:#04080f;border-radius:3px;overflow:hidden}
+.sens-fill{height:100%;border-radius:3px;transition:width .5s}
+.sens-val{font-size:10px;font-family:var(--mono);min-width:52px;text-align:right}
+
+/* ── DOCS MODAL ── */
+#docs-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:1000;backdrop-filter:blur(3px)}
+#docs-overlay.open{display:flex}
+#docs-modal{background:#0b1120;border-left:1px solid var(--b2);width:min(700px,90vw);height:100vh;overflow-y:auto;margin-left:auto;display:flex;flex-direction:column}
+#docs-topbar{background:linear-gradient(135deg,#07091566,#0d182966);border-bottom:1px solid var(--border);padding:14px 20px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;position:sticky;top:0;z-index:10}
+#docs-topbar span{font-size:14px;font-weight:600;color:var(--acc)}
+#docs-close{padding:6px 12px;background:rgba(255,107,107,.15);border:0.5px solid rgba(255,107,107,.3);color:var(--r);border-radius:5px;cursor:pointer;font-size:11px}
+#docs-nav{display:flex;gap:4px;flex-wrap:wrap;padding:10px 20px;border-bottom:1px solid var(--border);flex-shrink:0}
+.dnav{padding:4px 9px;font-size:10px;border:0.5px solid var(--border);border-radius:4px;cursor:pointer;background:transparent;color:var(--muted);transition:all .15s}
+.dnav:hover{color:var(--text);border-color:var(--acc)}
+.dnav.on{background:rgba(74,158,255,.1);border-color:var(--acc);color:var(--acc)}
+#docs-content{padding:20px 24px;flex:1}
+.ds{display:none}.ds.on{display:block}
+.ds h2{font-size:18px;font-weight:700;color:var(--acc);margin-bottom:12px;padding-bottom:8px;border-bottom:0.5px solid var(--border)}
+.ds h3{font-size:14px;font-weight:600;color:var(--text);margin:16px 0 8px}
+.ds h4{font-size:11px;font-weight:600;color:var(--a);margin:12px 0 6px;text-transform:uppercase;letter-spacing:.5px}
+.ds p{font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:10px}
+.ds b{color:var(--text)}
+.ds em{color:var(--g);font-style:normal}
+.ds .formula{font-size:11px;white-space:pre;overflow-x:auto}
+.dtbl{width:100%;border-collapse:collapse;font-size:12px;margin:10px 0}
+.dtbl th{padding:6px 10px;font-size:10px;color:var(--muted);border-bottom:0.5px solid var(--border);text-align:left;font-weight:500;background:rgba(74,158,255,.04)}
+.dtbl td{padding:6px 10px;border-bottom:0.5px solid rgba(74,158,255,.05);color:var(--muted);vertical-align:top}
+.dtbl td:first-child{color:var(--text);font-weight:500}
+.dstep{display:flex;gap:10px;align-items:flex-start;margin:8px 0;padding:10px 12px;background:var(--card);border-radius:7px;border:0.5px solid var(--border)}
+.dstep-n{width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.dstep-b{flex:1}
+.dstep-t{font-size:12px;font-weight:600;color:var(--text);margin-bottom:3px}
+.dstep-d{font-size:11px;color:var(--muted);line-height:1.55}
+.dfaq{border:0.5px solid var(--border);border-radius:6px;margin:6px 0;overflow:hidden}
+.dfaq-q{padding:11px 13px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;background:rgba(74,158,255,.03)}
+.dfaq-q:hover{background:rgba(74,158,255,.07)}
+.dfaq-q span{font-size:12px;font-weight:500;color:var(--text)}
+.dfaq-a{display:none;padding:11px 13px;font-size:12px;color:var(--muted);line-height:1.7;border-top:0.5px solid var(--border);background:#04080f}
+.dfaq.open .dfaq-a{display:block}
+.dinfo{background:rgba(74,158,255,.05);border:0.5px solid rgba(74,158,255,.2);border-radius:6px;padding:9px 11px;font-size:12px;color:var(--muted);margin:8px 0;line-height:1.6}
+.dinfo b{color:var(--acc)}
+.dwarn{background:rgba(255,181,71,.06);border:0.5px solid rgba(255,181,71,.2);border-radius:6px;padding:9px 11px;font-size:12px;color:var(--a);margin:8px 0;line-height:1.6}
+.dgreen{background:rgba(0,229,160,.06);border:0.5px solid rgba(0,229,160,.2);border-radius:6px;padding:9px 11px;font-size:12px;color:var(--g);margin:8px 0;line-height:1.6}
+.dref{background:#04080f;border:0.5px solid var(--border);border-radius:5px;padding:9px 12px;font-size:11px;color:var(--muted);margin:8px 0;line-height:1.7}
+#ftr{border-top:0.5px solid var(--border);padding:7px 16px;display:flex;justify-content:space-between;align-items:center;font-size:10px;color:var(--muted);background:var(--card)}
+canvas{display:block}
+</style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<div id="hdr">
+  <div>
+    <div class="brand">
+      <span class="logo">SIMON</span>
+      <span class="ver">v3.1</span>
+      <span style="font-size:10px;color:var(--muted);margin-left:4px">Simulasi Monte Carlo · Makroekonomi Regional</span>
+    </div>
+    <div class="tabs">
+      <button class="tab active" onclick="sw('pdrb')">① PDRB</button>
+      <button class="tab" onclick="sw('poverty')">② Kemiskinan &amp; IPM</button>
+      <button class="tab" onclick="sw('unemp')">③ Pengangguran</button>
+      <button class="tab" onclick="sw('nowcast')">④ Nowcasting</button>
+      <button class="tab" onclick="sw('bourg')">⑤ Bourguignon △</button>
+      <button class="tab" onclick="sw('pens')">⑥ Pen's Parade &amp; GIC</button>
+      <button class="tab" onclick="sw('fgt')">⑦ FGT Suite</button>
+      <button class="tab" onclick="sw('kuznets')">⑧ Kuznets Curve</button>
+      <button class="tab" onclick="sw('sensitivity')">⑨ Sensitivity</button>
+      <button class="tab" onclick="sw('backtest')">⑩ Backtesting</button>
+    </div>
+  </div>
+  <button id="doc-btn" onclick="openDocs('start')">📖 Dokumentasi &amp; Panduan</button>
+</div>
+
+<!-- ═══ BODY ═══ -->
+<div id="body">
+
+<!-- ══ MODULE 1: PDRB ══ -->
+<div class="panel active" id="pan-pdrb">
+<div class="tcol">
+<div>
+  <div class="cfg">
+    <h3>⚙ PDRB Simulator</h3>
+    <div class="field"><label>Nama Wilayah</label><input id="p-reg" value="Kabupaten Rembang"></div>
+    <div class="field"><label>PDRB Baseline (Miliar Rp)</label><input type="number" id="p-base" value="18500"></div>
+    <div class="field"><label>Tahun Proyeksi</label><select id="p-yr"><option>2025</option><option>2026</option><option>2027</option><option>2028</option><option>2030</option></select></div>
+    <div class="srow"><label>Drift μ (%/tahun)<br><span style="font-size:9px;color:var(--muted)">≈ rata-rata pertumbuhan historis</span></label><input type="range" min="0" max="12" step=".1" value="5.2" id="p-mu" oninput="sv('p-mu-v',+this.value,'%','1f')"><span class="sv" id="p-mu-v">5.2%</span></div>
+    <div class="srow"><label>Volatilitas σ (%)<br><span style="font-size:9px;color:var(--muted)">≈ StDev pertumbuhan historis</span></label><input type="range" min=".5" max="8" step=".1" value="2.1" id="p-sig" oninput="sv('p-sig-v',+this.value,'%','1f')"><span class="sv" id="p-sig-v">2.1%</span></div>
+    <div class="srow"><label>Horizon (tahun)</label><input type="range" min="1" max="5" step="1" value="3" id="p-hor" oninput="sv('p-hor-v',+this.value,' th','0f')"><span class="sv" id="p-hor-v">3 th</span></div>
+    <div class="srow"><label>Iterasi N</label><input type="range" min="1000" max="50000" step="1000" value="10000" id="p-n" oninput="sv('p-n-v',+this.value,'','0k')"><span class="sv" id="p-n-v">10k</span></div>
+    <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin:8px 0 4px">Sektor Unggulan</div>
+    <div class="sg" id="sg"></div>
+    <button class="run" onclick="runPDRB()">▶ Jalankan Simulasi</button>
+    <div class="prog-w"><div class="prog" id="pp"></div></div>
+    <button class="sbtn" onclick="expCSV()">⬇ Export CSV</button>
+    <button class="sbtn" style="margin-top:4px;border-color:var(--p);color:var(--p)" onclick="openDocs('pdrb')">📖 Panduan Modul ini</button>
+  </div>
+</div>
+<div id="pdrb-res"><div class="ph"><span>Atur parameter &amp; klik Jalankan Simulasi</span><span style="font-size:10px">μ = rata-rata growth historis BPS · σ = volatilitas growth</span></div></div>
+</div>
+</div>
+
+<!-- ══ MODULE 2: KEMISKINAN ══ -->
+<div class="panel" id="pan-poverty">
+<div class="tcol">
+<div>
+  <div class="cfg">
+    <h3>⚙ Kemiskinan &amp; IPM</h3>
+    <div class="field"><label>Nama Wilayah</label><input id="pv-reg" value="Kabupaten Rembang"></div>
+    <div class="field"><label>Kemiskinan Baseline (%)</label><input type="number" id="pv-rate" value="14.5" step=".1"></div>
+    <div class="field"><label>IPM Baseline</label><input type="number" id="pv-ipm" value="69.8" step=".1"></div>
+    <div class="srow"><label>PDRB Growth %<br><span style="font-size:9px;color:var(--muted)">dari Modul ① atau RPJMD</span></label><input type="range" min="0" max="12" step=".1" value="5.2" id="pv-g" oninput="sv('pv-g-v',+this.value,'%','1f')"><span class="sv" id="pv-g-v">5.2%</span></div>
+    <div class="srow"><label>Inflasi %<br><span style="font-size:9px;color:var(--muted)">data BPS IHK kabupaten</span></label><input type="range" min="0" max="15" step=".1" value="3.5" id="pv-inf" oninput="sv('pv-inf-v',+this.value,'%','1f')"><span class="sv" id="pv-inf-v">3.5%</span></div>
+    <div class="srow"><label>Transfer Sosial (M Rp)<br><span style="font-size:9px;color:var(--muted)">PKH+BPNT+BLT realisasi</span></label><input type="range" min="0" max="500" step="10" value="120" id="pv-bs" oninput="sv('pv-bs-v',+this.value,'M','0f')"><span class="sv" id="pv-bs-v">120M</span></div>
+    <div class="srow"><label>Volatilitas (ketidakpastian)</label><input type="range" min=".1" max="3" step=".1" value=".8" id="pv-sg" oninput="sv('pv-sg-v',+this.value,'','1f')"><span class="sv" id="pv-sg-v">0.8</span></div>
+    <div class="srow"><label>Iterasi N</label><input type="range" min="1000" max="30000" step="1000" value="10000" id="pv-n" oninput="sv('pv-n-v',+this.value,'','0k')"><span class="sv" id="pv-n-v">10k</span></div>
+    <button class="run" onclick="runPoverty()">▶ Jalankan Simulasi</button>
+    <div class="prog-w"><div class="prog" id="pvp"></div></div>
+    <button class="sbtn" style="border-color:var(--p);color:var(--p)" onclick="openDocs('poverty')">📖 Panduan Modul ini</button>
+  </div>
+</div>
+<div id="pov-res"><div class="ph"><span>Atur parameter &amp; jalankan simulasi</span></div></div>
+</div>
+</div>
+
+<!-- ══ MODULE 3: PENGANGGURAN ══ -->
+<div class="panel" id="pan-unemp">
+<div class="tcol">
+<div>
+  <div class="cfg">
+    <h3>⚙ Pengangguran (Okun's Law)</h3>
+    <div class="field"><label>Nama Wilayah</label><input id="un-reg" value="Kabupaten Rembang"></div>
+    <div class="field"><label>TPT Baseline (%)</label><input type="number" id="un-tpt" value="5.8" step=".1"></div>
+    <div class="field"><label>Angkatan Kerja (ribu jiwa)</label><input type="number" id="un-lfp" value="380"></div>
+    <div class="srow"><label>PDRB Growth %</label><input type="range" min="0" max="10" step=".1" value="5.2" id="un-g" oninput="sv('un-g-v',+this.value,'%','1f')"><span class="sv" id="un-g-v">5.2%</span></div>
+    <div class="srow"><label>Koef. Okun β<br><span style="font-size:9px;color:var(--muted)">Indonesia ≈ 0.3–0.6</span></label><input type="range" min=".1" max="1.5" step=".05" value=".5" id="un-ok" oninput="sv('un-ok-v',+this.value,'','2f')"><span class="sv" id="un-ok-v">0.50</span></div>
+    <div class="srow"><label>Serapan Industri %<br><span style="font-size:9px;color:var(--muted)">data LKPM/BKPM daerah</span></label><input type="range" min="0" max="20" step=".5" value="7" id="un-ab" oninput="sv('un-ab-v',+this.value,'%','1f')"><span class="sv" id="un-ab-v">7.0%</span></div>
+    <div class="srow"><label>Volatilitas</label><input type="range" min=".1" max="2" step=".1" value=".6" id="un-sg" oninput="sv('un-sg-v',+this.value,'','1f')"><span class="sv" id="un-sg-v">0.6</span></div>
+    <div class="srow"><label>Iterasi N</label><input type="range" min="1000" max="30000" step="1000" value="10000" id="un-n" oninput="sv('un-n-v',+this.value,'','0k')"><span class="sv" id="un-n-v">10k</span></div>
+    <button class="run" onclick="runUnemp()">▶ Jalankan Simulasi</button>
+    <div class="prog-w"><div class="prog" id="unp"></div></div>
+    <button class="sbtn" style="border-color:var(--p);color:var(--p)" onclick="openDocs('unemp')">📖 Panduan Modul ini</button>
+  </div>
+</div>
+<div id="unemp-res"><div class="ph"><span>Atur parameter &amp; jalankan simulasi</span></div></div>
+</div>
+</div>
+
+<!-- ══ MODULE 4: NOWCAST ══ -->
+<div class="panel" id="pan-nowcast">
+<div class="tcol">
+<div>
+  <div class="cfg">
+    <h3>⚙ Nowcasting PDRB</h3>
+    <div class="field"><label>Nama Wilayah</label><input id="nc-reg" value="Kabupaten Rembang"></div>
+    <div class="field"><label>PDRB Baseline (Miliar Rp)</label><input type="number" id="nc-base" value="18500"></div>
+    <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin:7px 0 5px">Bobot Indikator Leading</div>
+    <div class="srow"><label>Kredit Perbankan</label><input type="range" min="0" max="100" step="1" value="25" id="nc-k" oninput="ncW()"><span class="sv" id="nc-k-v">25%</span></div>
+    <div class="srow"><label>Kons. Listrik</label><input type="range" min="0" max="100" step="1" value="20" id="nc-l" oninput="ncW()"><span class="sv" id="nc-l-v">20%</span></div>
+    <div class="srow"><label>Volume Ekspor</label><input type="range" min="0" max="100" step="1" value="20" id="nc-e" oninput="ncW()"><span class="sv" id="nc-e-v">20%</span></div>
+    <div class="srow"><label>Indeks Harga Prod.</label><input type="range" min="0" max="100" step="1" value="20" id="nc-i" oninput="ncW()"><span class="sv" id="nc-i-v">20%</span></div>
+    <div class="srow"><label>Sentiment Media</label><input type="range" min="0" max="100" step="1" value="15" id="nc-s" oninput="ncW()"><span class="sv" id="nc-s-v">15%</span></div>
+    <div id="nc-w" style="font-size:9px;color:var(--r);display:none;margin-bottom:4px">⚠ Total bobot &gt;100%</div>
+    <button class="run" onclick="runNowcast()">▶ Generate Nowcast</button>
+    <div class="prog-w"><div class="prog" id="ncp"></div></div>
+    <button class="sbtn" style="border-color:var(--p);color:var(--p)" onclick="openDocs('nowcast')">📖 Panduan Modul ini</button>
+  </div>
+</div>
+<div id="nc-res"><div class="ph"><span>Atur bobot &amp; generate nowcast</span></div></div>
+</div>
+</div>
+
+<!-- ══ MODULE 5: BOURGUIGNON ══ -->
+<div class="panel" id="pan-bourg">
+<div class="tcol">
+<div>
+  <div class="cfg">
+    <h3>⚙ Bourguignon Triangle</h3>
+    <div class="field"><label>Wilayah</label><input id="bg-reg" value="Kabupaten Rembang"></div>
+    <div class="field"><label>Headcount Poverty P₀ (%)</label><input type="number" id="bg-p0" value="14.5" step=".1"></div>
+    <div class="field"><label>Gini Awal (0–1)</label><input type="number" id="bg-g0" value="0.32" step=".01"></div>
+    <div class="field"><label>PDRB per Kapita Awal (Rp juta)</label><input type="number" id="bg-y0" value="28.5" step=".1"></div>
+    <div class="srow"><label>PDRB Growth %/th</label><input type="range" min="-5" max="15" step=".1" value="5.2" id="bg-g" oninput="sv('bg-g-v',+this.value,'%','1f')"><span class="sv" id="bg-g-v">5.2%</span></div>
+    <div class="srow"><label>Δ Gini / tahun<br><span style="font-size:9px;color:var(--muted)">+ = ketimpangan naik</span></label><input type="range" min="-.03" max=".03" step=".001" value=".002" id="bg-dg" oninput="sv('bg-dg-v',+this.value,'','3f')"><span class="sv" id="bg-dg-v">0.002</span></div>
+    <div class="srow"><label>Elastisitas Kemiskinan<br><span style="font-size:9px;color:var(--muted)">≈ −2×(1−Gini)</span></label><input type="range" min="-4" max="-.3" step=".1" value="-1.5" id="bg-el" oninput="sv('bg-el-v',+this.value,'','1f')"><span class="sv" id="bg-el-v">-1.5</span></div>
+    <div class="srow"><label>Horizon (tahun)</label><input type="range" min="1" max="10" step="1" value="5" id="bg-hor" oninput="sv('bg-hor-v',+this.value,' th','0f')"><span class="sv" id="bg-hor-v">5 th</span></div>
+    <div class="srow"><label>Iterasi MC</label><input type="range" min="1000" max="20000" step="1000" value="5000" id="bg-n" oninput="sv('bg-n-v',+this.value,'','0k')"><span class="sv" id="bg-n-v">5k</span></div>
+    <button class="run" onclick="runBourg()">▶ Jalankan Simulasi</button>
+    <div class="prog-w"><div class="prog" id="bgp"></div></div>
+    <button class="sbtn" style="border-color:var(--p);color:var(--p)" onclick="openDocs('bourg')">📖 Panduan Modul ini</button>
+  </div>
+</div>
+<div id="bg-res"><div class="ph"><span>Atur parameter &amp; jalankan simulasi</span></div></div>
+</div>
+</div>
+
+<!-- ══ MODULE 6: PEN'S PARADE ══ -->
+<div class="panel" id="pan-pens">
+<div class="pens-wrap">
+<div class="pens-l">
+  <div class="pens-sec" style="background:rgba(74,158,255,.02)">
+    <div class="stitle">⚙ Identitas &amp; GK</div>
+    <div class="field"><label>Wilayah</label><input id="ps-reg" value="Kabupaten Rembang" oninput="psRefresh()"></div>
+    <div class="field"><label>Tahun Baseline</label><input type="number" id="ps-yr" value="2024"></div>
+    <div class="field"><label>GK1 — Garis Kemiskinan Awal (Rp/kap/bln)</label><input type="number" id="ps-gk1" value="450000" oninput="psRefresh()"></div>
+    <div style="font-size:9px;color:var(--muted);margin-top:4px;line-height:1.5">GK2 = GK1×(1+inflasi%) dihitung otomatis</div>
+  </div>
+  <div class="pens-sec" style="background:rgba(255,107,107,.02)">
+    <div class="stitle" style="color:var(--r)">① Inflasi → Garis Kemiskinan Naik</div>
+    <div class="srow"><label>Inflasi (%)<br><span style="font-size:9px;color:var(--muted)">GK2 = GK1×(1+x%)</span></label><input type="range" min="-5" max="30" step=".5" value="5" id="ps-inf" oninput="psOnSl()"><span class="sv" id="ps-inf-v">5.0%</span></div>
+    <div id="ps-gk-sum" style="background:rgba(0,229,160,.04);border:0.5px solid rgba(0,229,160,.15);border-radius:5px;padding:7px 9px;font-size:10px"></div>
+  </div>
+  <div class="pens-sec" style="background:rgba(0,229,160,.02)">
+    <div class="stitle" style="color:var(--g)">② Growth → Pen's Parade Bergeser</div>
+    <div class="field"><label>Mode</label>
+      <select id="ps-mode" onchange="psModeChange()">
+        <option value="uniform">A — Seragam semua persentil</option>
+        <option value="custom">B — Per persentil (tabel bawah)</option>
+      </select></div>
+    <div id="ps-uc"><div class="srow"><label>Growth seragam (%)</label><input type="range" min="-10" max="30" step=".5" value="5" id="ps-gu" oninput="psOnSl()"><span class="sv" id="ps-gu-v">5.0%</span></div></div>
+    <div id="ps-cn" style="display:none"><div style="font-size:9px;color:var(--a);background:rgba(255,181,71,.06);border:0.5px solid rgba(255,181,71,.2);border-radius:4px;padding:6px 8px">Isi Growth% di tabel bawah → klik <b>Terapkan</b></div></div>
+    <div class="srow"><label>Tilt<br><span style="font-size:9px;color:var(--muted)">− pro-poor · + pro-rich</span></label><input type="range" min="-10" max="10" step=".5" value="0" id="ps-tilt" oninput="psOnSl()"><span class="sv" id="ps-tilt-v">0.0</span></div>
+    <button class="run" onclick="psRefresh()">▶ Refresh</button>
+    <div class="prog-w"><div class="prog" id="psp"></div></div>
+    <button class="sbtn" onclick="psReset()">↺ Reset</button>
+    <div id="ps-ss" style="margin-top:7px"></div>
+  </div>
+  <div class="pens-sec" style="background:rgba(180,127,255,.02)">
+    <div class="stitle" style="color:var(--p)">③ Monte Carlo</div>
+    <div class="srow"><label>σ Growth (%)</label><input type="range" min=".1" max="10" step=".1" value="2" id="ps-mcs" oninput="sv('ps-mcs-v',+this.value,'%','1f')"><span class="sv" id="ps-mcs-v">2.0%</span></div>
+    <div class="srow"><label>σ Inflasi (%)</label><input type="range" min=".1" max="8" step=".1" value="1.5" id="ps-mci" oninput="sv('ps-mci-v',+this.value,'%','1f')"><span class="sv" id="ps-mci-v">1.5%</span></div>
+    <div class="srow"><label>Iterasi MC</label><input type="range" min="500" max="10000" step="500" value="3000" id="ps-mcn" oninput="sv('ps-mcn-v',+this.value,'','0k')"><span class="sv" id="ps-mcn-v">3k</span></div>
+    <button class="run" style="background:var(--p)" onclick="runPensMC()">▶ Jalankan Monte Carlo</button>
+    <div class="prog-w"><div class="prog" id="ps-mp"></div></div>
+    <div id="ps-ms" style="margin-top:7px"></div>
+  </div>
+  <div class="pens-sec" style="background:rgba(255,181,71,.02)">
+    <div class="stitle" style="color:var(--a)">④ Data P1–P100</div>
+    <button onclick="psTerapkan()" style="width:100%;padding:7px;background:var(--a);color:#000;border:none;border-radius:5px;font-size:11px;font-weight:700;cursor:pointer;margin-bottom:5px">▶ Terapkan &amp; Refresh</button>
+    <div id="ps-ast" style="font-size:10px;color:var(--g);display:none;text-align:center;margin-bottom:4px"></div>
+    <div style="display:flex;gap:3px;margin-bottom:5px">
+      <button onclick="psSetAll(0)"  style="flex:1;padding:3px;background:transparent;color:var(--muted);border:0.5px solid var(--border);border-radius:3px;font-size:9px;cursor:pointer">0%</button>
+      <button onclick="psSetAll(5)"  style="flex:1;padding:3px;background:transparent;color:var(--muted);border:0.5px solid var(--border);border-radius:3px;font-size:9px;cursor:pointer">5%</button>
+      <button onclick="psSetAll(10)" style="flex:1;padding:3px;background:transparent;color:var(--muted);border:0.5px solid var(--border);border-radius:3px;font-size:9px;cursor:pointer">10%</button>
+    </div>
+    <label class="upz" for="ps-upf"><input type="file" id="ps-upf" accept=".xlsx,.xls,.csv" onchange="psLoadFile(this)"><div style="font-size:10px;color:var(--acc)">⬆ Upload Excel/CSV</div><div style="font-size:9px;color:var(--muted)">Kolom: Persentil · Baseline · Growth%</div></label>
+    <button class="sbtn" onclick="psDlTpl()">⬇ Template Excel</button>
+    <button class="sbtn" style="margin-top:3px" onclick="psExpCSV()">⬇ Export CSV</button>
+    <div style="overflow-y:auto;max-height:260px;margin-top:7px;border:0.5px solid var(--border);border-radius:5px">
+      <table class="ptbl"><thead style="position:sticky;top:0;background:#0b1120;z-index:2"><tr><th>P</th><th>Baseline (Rp)</th><th style="color:var(--a)">Growth %</th><th style="color:var(--p)">Sim (Rp)</th></tr></thead><tbody id="ps-tb"></tbody></table>
+    </div>
+  </div>
+  <div class="pens-sec">
+    <div class="stitle">👁 Tampilkan Layer</div>
+    <div style="display:flex;gap:3px;flex-wrap:wrap">
+      <button class="tbtn on" id="ps-lb" onclick="psTog('base')">Baseline</button>
+      <button class="tbtn on" id="ps-ls" onclick="psTog('sim')">Simulasi</button>
+      <button class="tbtn on" id="ps-l1" onclick="psTog('gk1')">GK1</button>
+      <button class="tbtn on" id="ps-l2" onclick="psTog('gk2')">GK2</button>
+      <button class="tbtn on" id="ps-lm" onclick="psTog('mk')">Titik P0</button>
+      <button class="tbtn on" id="ps-lc" onclick="psTog('mc')">MC Band</button>
+    </div>
+    <button class="sbtn" style="margin-top:6px;border-color:var(--p);color:var(--p)" onclick="openDocs('pens')">📖 Panduan Modul ini</button>
+  </div>
+</div>
+<div class="pens-r">
+  <div class="five" id="ps-mx">
+    <div class="mc"><div class="ml">GK1</div><div class="mv mb" id="ps-mgk1">—</div><div class="ms">Rp/kap/bln</div></div>
+    <div class="mc"><div class="ml">GK2 (setelah inflasi)</div><div class="mv mr" id="ps-mgk2">—</div><div class="ms">Rp/kap/bln</div></div>
+    <div class="mc"><div class="ml">P0 Awal</div><div class="mv mb" id="ps-mp01">—</div><div class="ms">% penduduk miskin</div></div>
+    <div class="mc"><div class="ml">P0 Simulasi</div><div class="mv" id="ps-mp02">—</div><div class="ms">% penduduk miskin</div></div>
+    <div class="mc"><div class="ml">Exit Time</div><div class="mv mp" id="ps-met">—</div><div class="ms">tahun (Morduch)</div></div>
+  </div>
+  <div class="mc-band" id="ps-mcband" style="display:none"><h5>🎲 Monte Carlo CI</h5><div class="three" id="ps-mcm"></div></div>
+  <div class="cw">
+    <div class="ct">Pen's Parade — Distribusi Konsumsi Per Kapita P1–P100 · <span id="ps-creg">—</span></div>
+    <div style="position:relative;height:270px"><canvas id="ch-ps-p"></canvas></div>
+    <div id="ps-ann" style="margin-top:7px;padding:8px 10px;background:rgba(255,181,71,.05);border:0.5px solid rgba(255,181,71,.2);border-radius:6px;font-size:11px;line-height:1.7;display:none"></div>
+    <div style="margin-top:9px;background:rgba(255,107,107,.04);border:0.5px solid rgba(255,107,107,.2);border-radius:7px;padding:10px">
+      <div style="font-size:9px;color:var(--r);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px">▼ Dinamika P0 — Pergeseran Titik Perpotongan GK ↔ Parade</div>
+      <div style="position:relative;height:145px"><canvas id="ch-ps-dyn"></canvas></div>
+      <div id="ps-dyn-n" style="margin-top:4px;font-size:10px;color:var(--muted)"></div>
+    </div>
+  </div>
+  <div class="two">
+    <div class="cw"><div class="ct">Growth Incidence Curve (GIC) — Siapa yang Diuntungkan Pertumbuhan?</div>
+      <div style="position:relative;height:195px"><canvas id="ch-ps-gic"></canvas></div>
+      <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap" id="ps-gbdg"></div>
+    </div>
+    <div class="cw"><div class="ct">Lorenz Curve — Mengukur Ketimpangan Distribusi</div>
+      <div style="position:relative;height:195px"><canvas id="ch-ps-lor"></canvas></div>
+      <div style="margin-top:5px" id="ps-linfo"></div>
+    </div>
+  </div>
+  <div class="two" id="ps-mcc" style="display:none">
+    <div class="cw"><div class="ct">MC — Distribusi P0 (uncertainty analysis)</div><div style="position:relative;height:180px"><canvas id="ch-ps-mp0"></canvas></div></div>
+    <div class="cw"><div class="ct">MC — Confidence Band GIC (80% CI)</div><div style="position:relative;height:180px"><canvas id="ch-ps-mgic"></canvas></div><div style="margin-top:4px;font-size:10px;color:var(--muted)" id="ps-mgn"></div></div>
+  </div>
+  <div class="two" id="ps-mcc2" style="display:none">
+    <div class="cw"><div class="ct">MC — Distribusi Gini Simulasi</div><div style="position:relative;height:180px"><canvas id="ch-ps-mg"></canvas></div></div>
+    <div class="cw"><div class="ct">MC — Distribusi Exit Time</div><div style="position:relative;height:180px"><canvas id="ch-ps-me"></canvas></div><div style="margin-top:4px;font-size:10px;color:var(--muted)" id="ps-men"></div></div>
+  </div>
+  <div class="cw"><div class="ct">Poverty Exit Time — Tahun Keluar Kemiskinan per Skenario Growth</div>
+    <div style="position:relative;height:195px"><canvas id="ch-ps-et"></canvas></div>
+    <div style="margin-top:5px;font-size:10px;color:var(--muted)" id="ps-etn"></div>
+  </div>
+  <div class="cw"><div class="ct">Tabel Detail P1–P100</div>
+    <div class="tw"><table class="tbl"><thead><tr><th>P</th><th>Baseline (Rp)</th><th>Status Baseline</th><th>Growth %</th><th>Simulasi (Rp)</th><th>Status Sim</th><th>Δ Konsumsi</th><th>Lorenz Δ</th></tr></thead><tbody id="ps-dtb"></tbody></table></div>
+  </div>
+</div>
+</div>
+</div>
+
+<!-- ══ MODULE 7: FGT ══ -->
+<div class="panel" id="pan-fgt">
+<div class="tcol">
+<div>
+  <div class="cfg">
+    <h3>⚙ FGT Suite</h3>
+    <div class="field"><label>Wilayah</label><input id="fg-reg" value="Kabupaten Rembang"></div>
+    <div class="field"><label>Garis Kemiskinan z (Rp/kap/bln)</label><input type="number" id="fg-z" value="450000"></div>
+    <div class="field"><label>Rata-rata Konsumsi μ (Rp/kap/bln)</label><input type="number" id="fg-mu" value="820000"></div>
+    <div class="field"><label>Gini Konsumsi</label><input type="number" id="fg-gini" value="0.32" step=".01"></div>
+    <div class="srow"><label>PDRB Growth %</label><input type="range" min="0" max="12" step=".1" value="5.2" id="fg-g" oninput="sv('fg-g-v',+this.value,'%','1f')"><span class="sv" id="fg-g-v">5.2%</span></div>
+    <div class="srow"><label>Volatilitas</label><input type="range" min=".1" max="3" step=".1" value=".8" id="fg-sg" oninput="sv('fg-sg-v',+this.value,'','1f')"><span class="sv" id="fg-sg-v">0.8</span></div>
+    <div class="srow"><label>Horizon (tahun)</label><input type="range" min="1" max="10" step="1" value="5" id="fg-hor" oninput="sv('fg-hor-v',+this.value,' th','0f')"><span class="sv" id="fg-hor-v">5 th</span></div>
+    <div class="srow"><label>Iterasi N</label><input type="range" min="1000" max="30000" step="1000" value="10000" id="fg-n" oninput="sv('fg-n-v',+this.value,'','0k')"><span class="sv" id="fg-n-v">10k</span></div>
+    <button class="run" onclick="runFGT()">▶ Jalankan Simulasi</button>
+    <div class="prog-w"><div class="prog" id="fgp"></div></div>
+    <button class="sbtn" style="border-color:var(--p);color:var(--p)" onclick="openDocs('fgt')">📖 Panduan Modul ini</button>
+  </div>
+</div>
+<div id="fgt-res"><div class="ph"><span>Atur parameter &amp; jalankan simulasi</span></div></div>
+</div>
+</div>
+
+<!-- ══ MODULE 8: KUZNETS ══ -->
+<div class="panel" id="pan-kuznets">
+<div class="tcol">
+<div>
+  <div class="cfg">
+    <h3>⚙ Kuznets Curve</h3>
+    <div class="field"><label>Wilayah</label><input id="kz-reg" value="Kabupaten Rembang"></div>
+    <div class="field"><label>PDRB per Kapita Saat Ini (Rp juta)</label><input type="number" id="kz-y" value="28.5" step=".1"></div>
+    <div class="field"><label>Gini Saat Ini</label><input type="number" id="kz-g0" value="0.32" step=".01"></div>
+    <div class="field"><label>Turning Point (Rp juta/kap)</label><input type="number" id="kz-tp" value="65" step="1"></div>
+    <div class="srow"><label>PDRB Growth %/th</label><input type="range" min="2" max="12" step=".1" value="5.2" id="kz-gr" oninput="sv('kz-gr-v',+this.value,'%','1f')"><span class="sv" id="kz-gr-v">5.2%</span></div>
+    <div class="srow"><label>Kurvatur A</label><input type="range" min=".1" max="2" step=".05" value=".6" id="kz-cur" oninput="sv('kz-cur-v',+this.value,'','2f')"><span class="sv" id="kz-cur-v">0.60</span></div>
+    <div class="srow"><label>Volatilitas Gini</label><input type="range" min=".001" max=".02" step=".001" value=".005" id="kz-sg" oninput="sv('kz-sg-v',+this.value,'','3f')"><span class="sv" id="kz-sg-v">0.005</span></div>
+    <div class="srow"><label>Horizon (tahun)</label><input type="range" min="5" max="30" step="1" value="15" id="kz-hor" oninput="sv('kz-hor-v',+this.value,' th','0f')"><span class="sv" id="kz-hor-v">15 th</span></div>
+    <div class="srow"><label>Jumlah Paths</label><input type="range" min="10" max="200" step="10" value="50" id="kz-np" oninput="sv('kz-np-v',+this.value,'','0f')"><span class="sv" id="kz-np-v">50</span></div>
+    <button class="run" onclick="runKuznets()">▶ Jalankan Simulasi</button>
+    <div class="prog-w"><div class="prog" id="kzp"></div></div>
+    <button class="sbtn" style="border-color:var(--p);color:var(--p)" onclick="openDocs('kuznets')">📖 Panduan Modul ini</button>
+  </div>
+</div>
+<div id="kz-res"><div class="ph"><span>Atur parameter &amp; jalankan simulasi</span></div></div>
+</div>
+</div>
+
+<!-- ══ MODULE 9: SENSITIVITY ══ -->
+<div class="panel" id="pan-sensitivity">
+<div class="tcol">
+<div>
+  <div class="cfg">
+    <h3>⚙ Sensitivity Analysis</h3>
+    <div class="field"><label>Wilayah</label><input id="sa-reg" value="Kabupaten Rembang"></div>
+    <div class="field"><label>PDRB Baseline (M Rp)</label><input type="number" id="sa-base" value="18500"></div>
+    <div class="field"><label>Kemiskinan Baseline (%)</label><input type="number" id="sa-pov" value="14.5" step=".1"></div>
+    <div class="field"><label>TPT Baseline (%)</label><input type="number" id="sa-tpt" value="5.8" step=".1"></div>
+    <div class="srow"><label>Drift μ baseline</label><input type="range" min="1" max="10" step=".1" value="5.2" id="sa-mu" oninput="sv('sa-mu-v',+this.value,'%','1f')"><span class="sv" id="sa-mu-v">5.2%</span></div>
+    <div class="srow"><label>Volatilitas σ</label><input type="range" min=".5" max="6" step=".1" value="2.1" id="sa-sig" oninput="sv('sa-sig-v',+this.value,'%','1f')"><span class="sv" id="sa-sig-v">2.1%</span></div>
+    <div class="srow"><label>Elastisitas kemiskinan</label><input type="range" min="-4" max="-.3" step=".1" value="-1.5" id="sa-el" oninput="sv('sa-el-v',+this.value,'','1f')"><span class="sv" id="sa-el-v">-1.5</span></div>
+    <div class="srow"><label>Koef. Okun</label><input type="range" min=".1" max="1.5" step=".05" value=".5" id="sa-ok" oninput="sv('sa-ok-v',+this.value,'','2f')"><span class="sv" id="sa-ok-v">0.50</span></div>
+    <div class="srow"><label>Perturbasi (%)</label><input type="range" min="5" max="30" step="1" value="10" id="sa-pt" oninput="sv('sa-pt-v',+this.value,'%','0f')"><span class="sv" id="sa-pt-v">10%</span></div>
+    <div class="srow"><label>Horizon</label><input type="range" min="1" max="5" step="1" value="3" id="sa-hor" oninput="sv('sa-hor-v',+this.value,' th','0f')"><span class="sv" id="sa-hor-v">3 th</span></div>
+    <button class="run" onclick="runSens()">▶ Jalankan Sensitivity</button>
+    <div class="prog-w"><div class="prog" id="sap"></div></div>
+    <button class="sbtn" style="border-color:var(--p);color:var(--p)" onclick="openDocs('sensitivity')">📖 Panduan Modul ini</button>
+  </div>
+</div>
+<div id="sens-res"><div class="ph"><span>Atur parameter &amp; klik Jalankan</span></div></div>
+</div>
+</div>
+
+<!-- ══ MODULE 10: BACKTEST ══ -->
+<div class="panel" id="pan-backtest">
+<div class="tcol">
+<div>
+  <div class="cfg">
+    <h3>⚙ Backtesting &amp; Validasi</h3>
+    <div class="field"><label>Wilayah</label><input id="bt-reg" value="Kabupaten Rembang"></div>
+    <div class="field"><label>PDRB Titik Awal (M Rp)</label><input type="number" id="bt-base" value="14200"></div>
+    <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin:7px 0 4px">Data Aktual BPS (M Rp)</div>
+    <div id="bt-actuals"></div>
+    <div class="srow"><label>Drift μ (%)</label><input type="range" min="1" max="12" step=".1" value="5.2" id="bt-mu" oninput="sv('bt-mu-v',+this.value,'%','1f')"><span class="sv" id="bt-mu-v">5.2%</span></div>
+    <div class="srow"><label>Volatilitas σ (%)</label><input type="range" min=".5" max="8" step=".1" value="2.1" id="bt-sig" oninput="sv('bt-sig-v',+this.value,'%','1f')"><span class="sv" id="bt-sig-v">2.1%</span></div>
+    <div class="srow"><label>Confidence Level</label><input type="range" min="70" max="95" step="5" value="80" id="bt-cl" oninput="sv('bt-cl-v',+this.value,'%','0f')"><span class="sv" id="bt-cl-v">80%</span></div>
+    <div class="srow"><label>Iterasi</label><input type="range" min="5000" max="50000" step="5000" value="20000" id="bt-n" oninput="sv('bt-n-v',+this.value,'','0k')"><span class="sv" id="bt-n-v">20k</span></div>
+    <button class="run" onclick="runBacktest()">▶ Jalankan Backtesting</button>
+    <div class="prog-w"><div class="prog" id="btp"></div></div>
+    <button class="sbtn" style="border-color:var(--p);color:var(--p)" onclick="openDocs('backtest')">📖 Panduan Modul ini</button>
+  </div>
+</div>
+<div id="bt-res"><div class="ph"><span>Masukkan data aktual &amp; jalankan</span></div></div>
+</div>
+</div>
+
+</div><!-- /body -->
+<div id="ftr">
+  <span>SIMON v3.1 · Simulasi Monte Carlo Makroekonomi Regional</span>
+  <span>Miyan · <a href="https://github.com/wongrembang/simon" style="color:var(--acc)">wongrembang/simon</a> · Ref: Haughton &amp; Khandker (2009)</span>
+</div>
+
+<!-- ═══════════════════════════════════
+     DOCUMENTATION MODAL
+═══════════════════════════════════ -->
+<div id="docs-overlay" onclick="closeDocs(event)">
+<div id="docs-modal">
+  <div id="docs-topbar">
+    <span>📖 SIMON v3.1 — Dokumentasi &amp; Panduan</span>
+    <button id="docs-close" onclick="closeDocs()">✕ Tutup</button>
+  </div>
+  <div id="docs-nav">
+    <button class="dnav on" onclick="showDoc('start')">🏠 Mulai</button>
+    <button class="dnav" onclick="showDoc('pdrb')">① PDRB</button>
+    <button class="dnav" onclick="showDoc('poverty')">② Kemiskinan</button>
+    <button class="dnav" onclick="showDoc('unemp')">③ Pengangguran</button>
+    <button class="dnav" onclick="showDoc('nowcast')">④ Nowcasting</button>
+    <button class="dnav" onclick="showDoc('bourg')">⑤ Bourguignon</button>
+    <button class="dnav" onclick="showDoc('pens')">⑥ Pen's Parade</button>
+    <button class="dnav" onclick="showDoc('fgt')">⑦ FGT</button>
+    <button class="dnav" onclick="showDoc('kuznets')">⑧ Kuznets</button>
+    <button class="dnav" onclick="showDoc('sensitivity')">⑨ Sensitivity</button>
+    <button class="dnav" onclick="showDoc('backtest')">⑩ Backtesting</button>
+    <button class="dnav" onclick="showDoc('params')">📋 Parameter</button>
+    <button class="dnav" onclick="showDoc('faq')">❓ FAQ</button>
+    <button class="dnav" onclick="showDoc('refs')">📚 Referensi</button>
+  </div>
+  <div id="docs-content">
+
+    <!-- START -->
+    <div class="ds on" id="doc-start">
+      <h2>Selamat Datang di SIMON v3.1</h2>
+      <p><b>SIMON</b> (Simulasi Monte Carlo) adalah platform analisis makroekonomi regional yang mengintegrasikan 10 modul analisis berbasis simulasi probabilistik. Dirancang untuk mendukung perencanaan pembangunan daerah, analisis kemiskinan, dan proyeksi indikator ekonomi.</p>
+      <div class="dinfo"><b>Cara membuka dokumentasi modul tertentu:</b> Klik tombol <b style="color:var(--p)">📖 Panduan Modul ini</b> di panel kiri masing-masing modul, atau pilih dari navigasi di atas.</div>
+      <h3>Cara Penggunaan Cepat</h3>
+      <div class="dstep"><div class="dstep-n">1</div><div class="dstep-b"><div class="dstep-t">Siapkan Data dari BPS</div><div class="dstep-d">PDRB ADHK historis 5–10 tahun, tingkat kemiskinan &amp; garis kemiskinan, TPT Sakernas, IPM, data Susenas pengeluaran per kapita, Gini Ratio.</div></div></div>
+      <div class="dstep"><div class="dstep-n">2</div><div class="dstep-b"><div class="dstep-t">Mulai dari Modul ① PDRB</div><div class="dstep-d">Hitung μ = CAGR historis PDRB. Hitung σ = StDev growth rate. Jalankan simulasi. Output P50 digunakan sebagai input modul lain.</div></div></div>
+      <div class="dstep"><div class="dstep-n">3</div><div class="dstep-b"><div class="dstep-t">Validasi dengan Modul ⑩ Backtesting</div><div class="dstep-d">Sebelum digunakan untuk dokumen resmi, validasi model dengan data historis. Target: MAPE &lt;10%, Coverage Rate ≈ level CI yang dipilih.</div></div></div>
+      <div class="dstep"><div class="dstep-n">4</div><div class="dstep-b"><div class="dstep-t">Modul ⑨ Sensitivity untuk Prioritas Data</div><div class="dstep-d">Identifikasi parameter paling kritis. Fokuskan kalibrasi dari data aktual pada parameter KRITIS (sensitivitas &gt;20%).</div></div></div>
+      <div class="dstep"><div class="dstep-n">5</div><div class="dstep-b"><div class="dstep-t">Interpretasi dengan Confidence Interval</div><div class="dstep-d">Gunakan P10 untuk worst-case planning, P50 untuk proyeksi RKPD, P90 untuk target aspirasional. Cantumkan asumsi parameter secara eksplisit.</div></div></div>
+      <div class="dwarn"><b>⚠ Penting:</b> SIMON adalah alat <em>scenario analysis</em>, bukan prediksi deterministik. Semua hasil harus disertai catatan asumsi parameter eksplisit dalam dokumen perencanaan resmi.</div>
+      <h3>Memahami Output Monte Carlo</h3>
+      <div class="dgreen"><b>P10 (Skenario Pesimis):</b> Hanya 10% simulasi menghasilkan nilai DI BAWAH angka ini. → Gunakan untuk fiscal buffer dan cadangan anggaran.<br><b>P50 (Median/Baseline):</b> Nilai tengah distribusi. → Gunakan sebagai dasar proyeksi RKPD/RPJMD.<br><b>P90 (Skenario Optimis):</b> Hanya 10% simulasi DI ATAS angka ini. → Gunakan sebagai target aspirasional.<br><b>Probabilitas:</b> % skenario di atas/bawah threshold tertentu → Ukur risiko dan peluang secara kuantitatif.</div>
+    </div>
+
+    <!-- PDRB -->
+    <div class="ds" id="doc-pdrb">
+      <h2>① PDRB Simulator</h2>
+      <h3>Apa yang Disimulasikan?</h3>
+      <p>Modul ini memproyeksikan PDRB (Produk Domestik Regional Bruto) ke depan menggunakan ribuan skenario acak, menghasilkan distribusi kemungkinan nilai PDRB di masa depan — bukan satu angka pasti.</p>
+      <h4>Metode: Geometric Brownian Motion (GBM)</h4>
+      <div class="formula">S(t+1) = S(t) × exp[(μ − σ²/2) + σ × Z]
+Z ~ N(0,1)  ← bilangan acak normal standar</div>
+      <p>GBM adalah model standar untuk variabel ekonomi yang tumbuh eksponensial dan tidak bisa negatif. Koreksi <b>−σ²/2</b> (Itô correction) memastikan rata-rata simulasi konsisten dengan pertumbuhan teoritis.</p>
+      <h4>Cara Menentukan Parameter</h4>
+      <div class="dtbl-wrap"><table class="dtbl"><thead><tr><th>Parameter</th><th>Cara Kalibrasi</th><th>Contoh</th></tr></thead><tbody>
+        <tr><td><b>μ (Drift)</b></td><td>Hitung CAGR dari data PDRB BPS 5–10 tahun: CAGR = (PDRB_akhir/PDRB_awal)^(1/n)−1</td><td>Rembang 2013–2023 ≈ 5.2%/tahun</td></tr>
+        <tr><td><b>σ (Volatilitas)</b></td><td>Hitung StDev dari kolom growth rate tahunan di Excel menggunakan fungsi =STDEV()</td><td>Kabupaten Jateng tipikal: 1.5–3%</td></tr>
+        <tr><td><b>Horizon T</b></td><td>Sesuaikan dengan periode RPJMD (biasanya 5 tahun)</td><td>3–5 tahun</td></tr>
+        <tr><td><b>Iterasi N</b></td><td>10.000 sudah sangat memadai untuk analisis kebijakan</td><td>10.000 (default)</td></tr>
+      </tbody></table></div>
+      <h3>Cara Membaca Setiap Output</h3>
+      <div class="dstep"><div class="dstep-n">📊</div><div class="dstep-b"><div class="dstep-t">Histogram Distribusi PDRB</div><div class="dstep-d"><b>Bentuk:</b> Lonceng = ketidakpastian simetris (normal). Condong kanan = ada peluang upside lebih besar (wajar untuk GBM). <b>Lebar:</b> Semakin lebar histogram, semakin besar ketidakpastian proyeksi — mencerminkan besarnya σ dan lamanya horizon.</div></div></div>
+      <div class="dstep"><div class="dstep-n">📉</div><div class="dstep-b"><div class="dstep-t">P10 — Skenario Pesimis</div><div class="dstep-d">Hanya 10% dari 10.000 skenario yang lebih buruk dari nilai ini. <em>Penggunaan praktis:</em> Rencanakan APBD agar mampu berjalan bahkan jika PDRB hanya setara P10. Ini adalah <b>fiscal safety margin</b>.</div></div></div>
+      <div class="dstep"><div class="dstep-n">📊</div><div class="dstep-b"><div class="dstep-t">Median (P50) — Proyeksi Baseline</div><div class="dstep-d">Nilai tengah distribusi — 50% skenario di atas, 50% di bawah. Gunakan sebagai <b>dasar target RPJMD</b> dan proyeksi PAD. Lebih robust dari mean untuk distribusi skewed.</div></div></div>
+      <div class="dstep"><div class="dstep-n">📈</div><div class="dstep-b"><div class="dstep-t">P90 — Skenario Optimis</div><div class="dstep-d">Hanya 10% skenario yang lebih baik dari nilai ini. Gunakan sebagai <b>target aspirasional</b> dalam dokumen RPJMD jangka panjang — tidak sebagai dasar anggaran.</div></div></div>
+      <div class="dstep"><div class="dstep-n">📌</div><div class="dstep-b"><div class="dstep-t">CAGR Proyeksi</div><div class="dstep-d">Compound Annual Growth Rate rata-rata dari semua simulasi. <em>Bandingkan dengan:</em> target RPJMD, rata-rata Jawa Tengah, rata-rata nasional. Jika CAGR simulasi konsisten di bawah target RPJMD → perlu stimulus kebijakan tambahan.</div></div></div>
+      <div class="dstep"><div class="dstep-n">🏭</div><div class="dstep-b"><div class="dstep-t">Kontribusi Sektor</div><div class="dstep-d"><b>Batang hijau:</b> Sektor tumbuh di atas rata-rata simulasi — prioritas investasi &amp; kebijakan. <b>Batang merah:</b> Sektor tumbuh di bawah rata-rata — perlu dukungan atau transformasi struktural.</div></div></div>
+      <div class="dstep"><div class="dstep-n">🛤️</div><div class="dstep-b"><div class="dstep-t">3 Sample Paths</div><div class="dstep-d">Tiga contoh jalur pertumbuhan yang mungkin terjadi. Bukan prediksi — ini ilustrasi rentang kemungkinan. Jalur biru = optimis, hijau = moderat, kuning = pesimis.</div></div></div>
+      <div class="dstep"><div class="dstep-n">🎲</div><div class="dstep-b"><div class="dstep-t">Panel Peluang Skenario</div><div class="dstep-d"><b>Prob. tumbuh &gt;5%:</b> Persentase simulasi yang menunjukkan growth di atas 5%. Semakin tinggi → semakin yakin PDRB akan tumbuh setidaknya 5%. <b>Prob. kontraksi:</b> Peluang PDRB justru turun. <b>Expected Shortfall (CVaR):</b> Rata-rata kerugian pada 10% skenario terburuk.</div></div></div>
+      <div class="dref">📚 Black &amp; Scholes (1973); Dixit &amp; Pindyck (1994) — Investment under Uncertainty; BPS Metodologi PDRB 2020</div>
+    </div>
+
+    <!-- KEMISKINAN -->
+    <div class="ds" id="doc-poverty">
+      <h2>② Kemiskinan &amp; IPM</h2>
+      <h3>Apa yang Disimulasikan?</h3>
+      <p>Modul ini mensimulasikan bagaimana tingkat kemiskinan dan IPM (Indeks Pembangunan Manusia) akan berubah akibat kombinasi pertumbuhan ekonomi, inflasi, dan transfer sosial — dengan ketidakpastian stokastik.</p>
+      <h4>Model Reduksi Kemiskinan</h4>
+      <div class="formula">P_baru = P_lama × [1 + (−0.4×growth + 0.3×inflasi − 0.15×transfer/PDRB) + ε]
+ε ~ N(0, σ)  ← shock ketidakpastian</div>
+      <p>Koefisien berdasarkan meta-analisis Dollar &amp; Kraay (2002) untuk negara berkembang. <b>Aturan praktis Indonesia:</b> elastisitas ≈ −2 × (1 − Gini). Gini 0.32 → elastisitas ≈ −1.36.</p>
+      <h3>Cara Membaca Setiap Output</h3>
+      <div class="dstep"><div class="dstep-n">🎯</div><div class="dstep-b"><div class="dstep-t">Probabilitas Kemiskinan Turun</div><div class="dstep-d">Persentase dari seluruh simulasi yang menghasilkan kemiskinan LEBIH RENDAH dari baseline. <b>Jika &lt;50%:</b> kondisi saat ini kemungkinan tidak cukup untuk menurunkan kemiskinan — perlu intervensi langsung. <b>Jika &gt;80%:</b> pertumbuhan cukup kuat, fokus pada sustainability.</div></div></div>
+      <div class="dstep"><div class="dstep-n">📊</div><div class="dstep-b"><div class="dstep-t">Distribusi Kemiskinan (Histogram)</div><div class="dstep-d">Sebaran kemungkinan tingkat kemiskinan pasca-simulasi. <b>Ekor kanan panjang:</b> Ada risiko kemiskinan melonjak dalam skenario buruk (inflasi tinggi + growth lemah). Perlu buffer program perlindungan sosial.</div></div></div>
+      <div class="dstep"><div class="dstep-n">🌡️</div><div class="dstep-b"><div class="dstep-t">Gauge IPM — 5 Komponen</div><div class="dstep-d"><b>Bar pendek (merah/kuning):</b> Komponen ini memburuk atau stagnan — jadi PRIORITAS intervensi kebijakan. <b>Threshold BPS:</b> AHH &gt;72 th, HLS &gt;13 th, RLS &gt;8 th = kategori "Tinggi". <b>Δ IPM:</b> Perubahan IPM total dari baseline — positif berarti membaik.</div></div></div>
+      <div class="dstep"><div class="dstep-n">⚠️</div><div class="dstep-b"><div class="dstep-t">Skenario Inflasi Tinggi</div><div class="dstep-d">Jika inflasi &gt; growth, efek net bisa positif (kemiskinan naik) meskipun ada pertumbuhan nominal. Ini karena kelompok miskin menghabiskan 85–90% pendapatannya untuk pangan — lebih rentan terhadap inflasi pangan.</div></div></div>
+      <div class="dref">📚 Dollar &amp; Kraay (2002); Ravallion (2007); BPS Metodologi IPM 2014</div>
+    </div>
+
+    <!-- UNEMP -->
+    <div class="ds" id="doc-unemp">
+      <h2>③ Pengangguran</h2>
+      <h3>Apa yang Disimulasikan?</h3>
+      <p>Proyeksi Tingkat Pengangguran Terbuka (TPT) menggunakan <b>Hukum Okun</b> — hubungan empiris antara pertumbuhan ekonomi dan pengangguran — dengan shock stokastik.</p>
+      <h4>Hukum Okun (Arthur Okun, 1962)</h4>
+      <div class="formula">ΔTPT = −β × growth − γ × serapan_industri + ε
+
+β = koefisien Okun (Indonesia: 0.3–0.6)
+ε ~ N(0, σ)</div>
+      <h3>Cara Membaca Setiap Output</h3>
+      <div class="dstep"><div class="dstep-n">📊</div><div class="dstep-b"><div class="dstep-t">Distribusi TPT</div><div class="dstep-d">Sebaran kemungkinan TPT pasca-simulasi. Bandingkan dengan: TPT nasional (~5.3%), rata-rata Jawa Tengah, dan baseline saat ini. <b>Prob. TPT turun:</b> Persentase simulasi yang menghasilkan TPT lebih rendah dari baseline.</div></div></div>
+      <div class="dstep"><div class="dstep-n">🏭</div><div class="dstep-b"><div class="dstep-t">Penyerapan TK per Sektor</div><div class="dstep-d"><b>Batang hijau:</b> Sektor ini menyerap lebih banyak TK di simulasi — prioritaskan kebijakan investasi dan dukungan sektor ini. <b>Batang merah:</b> Sektor melepas TK — perlu program alih profesi atau pelatihan vokasi. Nilai dalam "ribu jiwa".</div></div></div>
+      <div class="dstep"><div class="dstep-n">⚖️</div><div class="dstep-b"><div class="dstep-t">Diagnosis Jobless Growth</div><div class="dstep-d"><b>Jika β &lt; 0.3:</b> Pertumbuhan ekonomi tidak efektif menyerap pengangguran = <em>jobless growth</em>. Pertumbuhan dikuasai sektor kapital-intensif yang tidak menciptakan banyak lapangan kerja. Perlu kebijakan padat karya &amp; insentif UMKM.</div></div></div>
+      <div class="dref">📚 Okun (1962); BPS SAKERNAS; Bank Indonesia — Kajian Ekonomi Regional</div>
+    </div>
+
+    <!-- NOWCAST -->
+    <div class="ds" id="doc-nowcast">
+      <h2>④ Nowcasting</h2>
+      <h3>Apa itu Nowcasting?</h3>
+      <p>Estimasi nilai PDRB pada periode berjalan <b>sebelum data resmi BPS tersedia</b> (biasanya 6–12 bulan setelah periode berakhir). Menggunakan indikator frekuensi tinggi yang tersedia real-time.</p>
+      <h4>Model CLI (Composite Leading Indicator)</h4>
+      <div class="formula">PDRB_now = PDRB_base × (1 + Σᵢ wᵢ·sᵢ + ε)
+wᵢ = bobot indikator (dinormalisasi)
+sᵢ = sinyal pertumbuhan dari indikator ke-i</div>
+      <h3>Cara Membaca Setiap Output</h3>
+      <div class="dstep"><div class="dstep-n">📡</div><div class="dstep-b"><div class="dstep-t">Nowcast PDRB &amp; CI</div><div class="dstep-d">Estimasi PDRB saat ini beserta confidence interval. <b>CI lebar:</b> Indikator saling bertentangan — ketidakpastian tinggi, perlu validasi lapangan sebelum digunakan untuk kebijakan. <b>Sinyal komposit positif:</b> Kondisi ekonomi mendukung pertumbuhan.</div></div></div>
+      <div class="dstep"><div class="dstep-n">📊</div><div class="dstep-b"><div class="dstep-t">Kontribusi per Indikator</div><div class="dstep-d">Bar menunjukkan kontribusi masing-masing indikator terhadap sinyal komposit. <b>Panjang bar</b> = bobot indikator. <b>Nilai %</b> = kontribusi aktual. Indikator dengan tanda merah menarik sinyal ke bawah (memperlemah proyeksi).</div></div></div>
+      <div class="dstep"><div class="dstep-n">📅</div><div class="dstep-b"><div class="dstep-t">Proyeksi Kuartalan</div><div class="dstep-d">Distribusi proyeksi PDRB per kuartal tahun berjalan. Berguna untuk antisipasi target realisasi PAD intra-tahun dan penyesuaian APBD-Perubahan.</div></div></div>
+      <div class="dinfo"><b>Integrasi FENOMENA:</b> Sinyal Sentiment Media dapat diisi dari hasil scraping platform FENOMENA (wongrembang/fenomena_scrapper), menghubungkan kedua platform secara langsung.</div>
+      <div class="dref">📚 Giannone, Reichlin &amp; Small (2008); OECD CLI Methodology; Bank Indonesia LEI</div>
+    </div>
+
+    <!-- BOURG -->
+    <div class="ds" id="doc-bourg">
+      <h2>⑤ Bourguignon Triangle</h2>
+      <h3>Apa yang Dianalisis?</h3>
+      <p>Hubungan segitiga antara <b>Pertumbuhan</b>, <b>Ketimpangan (Gini)</b>, dan <b>Kemiskinan</b> — dan seberapa besar masing-masing berkontribusi pada perubahan kemiskinan.</p>
+      <h4>Dekomposisi Datt-Ravallion</h4>
+      <div class="formula">ΔKemiskinan = Growth Effect + Redistribution Effect + Residual
+
+Growth Effect      = efek kenaikan rata-rata pendapatan (distribusi tetap)
+Redistribution Eff = efek perubahan distribusi (rata-rata tetap)</div>
+      <h3>Cara Membaca Setiap Output</h3>
+      <div class="dstep"><div class="dstep-n">🔺</div><div class="dstep-b"><div class="dstep-t">Segitiga Bourguignon</div><div class="dstep-d">Tiga sudut mewakili tiga variabel yang saling terhubung. Angka di masing-masing sudut adalah nilai proyeksi. Teks di sisi-sisi segitiga menunjukkan saluran pengaruh antara variabel.</div></div></div>
+      <div class="dstep"><div class="dstep-n">📊</div><div class="dstep-b"><div class="dstep-t">Chart Dekomposisi Datt-Ravallion</div><div class="dstep-d"><b>Batang biru (Growth Effect):</b> Penurunan kemiskinan yang berasal dari kenaikan rata-rata pendapatan. Semakin besar → pertumbuhan makin inklusif. <b>Batang kuning (Redistribution Effect):</b> Positif = ketimpangan memperlemah efek pertumbuhan. Negatif = redistribusi membantu. <b>Batang merah (Total ΔKemiskinan):</b> Perubahan kemiskinan neto.</div></div></div>
+      <div class="dstep"><div class="dstep-n">🎲</div><div class="dstep-b"><div class="dstep-t">Distribusi Kemiskinan Proyeksi</div><div class="dstep-d">Histogram menunjukkan sebaran kemungkinan tingkat kemiskinan pasca-simulasi. <b>CI P10–P90:</b> Range kemiskinan yang cukup meyakinkan (80% simulasi jatuh di antara dua nilai ini).</div></div></div>
+      <div class="dstep"><div class="dstep-n">🎯</div><div class="dstep-b"><div class="dstep-t">Implikasi Kebijakan</div><div class="dstep-d">Jika <b>Redistribution Effect besar positif</b> → ketimpangan menggerogoti efek pertumbuhan → reformasi distribusi (pajak progresif, akses pendidikan merata, transfer sosial) lebih penting dari sekadar mendorong pertumbuhan agregat.</div></div></div>
+      <div class="dref">📚 Bourguignon (2003); Datt &amp; Ravallion (1991); Ravallion (1997)</div>
+    </div>
+
+    <!-- PENS -->
+    <div class="ds" id="doc-pens">
+      <h2>⑥ Pen's Parade &amp; GIC</h2>
+      <h3>Apa yang Divisualisasikan?</h3>
+      <p><b>Pen's Parade</b> menunjukkan distribusi konsumsi penduduk dari yang termiskin (P1) sampai terkaya (P100). <b>GIC</b> menunjukkan siapa yang diuntungkan pertumbuhan di setiap titik distribusi.</p>
+      <h4>Mekanisme Simulasi</h4>
+      <div class="formula">① Inflasi naik → GK2 = GK1 × (1 + inflasi%)
+② Growth per persentil → Parade_sim = Parade_baseline × (1 + growth%)
+③ P0 = titik perpotongan GK ↔ Parade (interpolasi)
+④ Lorenz/Gini dihitung ulang dari distribusi baru</div>
+      <h3>Cara Membaca Setiap Output</h3>
+      <div class="dstep"><div class="dstep-n">🚶</div><div class="dstep-b"><div class="dstep-t">Grafik Pen's Parade (kurva utama)</div><div class="dstep-d"><b>Kurva biru (Baseline):</b> Distribusi konsumsi kondisi awal. <b>Kurva hijau putus (Simulasi):</b> Distribusi setelah simulasi growth &amp; inflasi. <b>Garis horisontal biru (GK1):</b> Garis kemiskinan awal. <b>Garis merah (GK2):</b> Garis kemiskinan setelah inflasi. <b>Segitiga ▲:</b> Titik perpotongan GK ↔ Parade = P0. Bergeser kiri = P0 turun (membaik). Bergeser kanan = P0 naik (memburuk).</div></div></div>
+      <div class="dstep"><div class="dstep-n">📉</div><div class="dstep-b"><div class="dstep-t">Chart Dinamika P0 (inset bawah)</div><div class="dstep-d"><b>Kurva merah:</b> Bagaimana P0 berubah jika HANYA GK yang naik (tanpa pertumbuhan parade) — worst case. <b>Kurva hijau:</b> P0 jika parade juga naik sesuai growth yang diset. <b>Jarak kedua kurva</b> = manfaat nyata pertumbuhan dalam menahan dampak inflasi. <b>Bintang ★:</b> Posisi simulasi saat ini.</div></div></div>
+      <div class="dstep"><div class="dstep-n">📈</div><div class="dstep-b"><div class="dstep-t">Growth Incidence Curve (GIC)</div><div class="dstep-d"><b>Batang hijau (persentil miskin, baseline &lt; GK):</b> Growth yang dinikmati kelompok miskin. <b>Batang kuning (non-miskin):</b> Growth kelompok lebih mampu. <b>Garis merah (Mean Growth):</b> Rata-rata growth seluruh populasi. <b>Garis ungu (PEGR):</b> Pro-Poor Growth Rate = rata-rata growth persentil miskin. <em>PRO-POOR</em> jika PEGR &gt; Mean Growth. <em>Non Pro-Poor</em> jika sebaliknya — batang kuning lebih tinggi dari batang hijau.</div></div></div>
+      <div class="dstep"><div class="dstep-n">📐</div><div class="dstep-b"><div class="dstep-t">Lorenz Curve</div><div class="dstep-d"><b>Sumbu X:</b> Persentase populasi kumulatif (P1 ke P100). <b>Sumbu Y:</b> Persentase konsumsi kumulatif. <b>Garis diagonal (45°):</b> Distribusi sempurna merata (Gini=0). <b>Makin melengkung ke kanan-bawah:</b> Makin timpang (Gini makin tinggi). <b>Kurva simulasi lebih dekat diagonal dari baseline</b> = ketimpangan berkurang.</div></div></div>
+      <div class="dstep"><div class="dstep-n">⏱️</div><div class="dstep-b"><div class="dstep-t">Poverty Exit Time Chart</div><div class="dstep-d">Menunjukkan berapa tahun estimasi kelompok miskin butuh untuk keluar dari kemiskinan pada berbagai skenario growth. <b>Sumbu X:</b> Growth rate. <b>Sumbu Y:</b> Exit Time (tahun). <b>Garis kuning = 5 tahun, merah = 10 tahun.</b> Semakin ke kiri kurva berada pada exit time rendah → semakin efisien pertumbuhan mengentaskan kemiskinan.</div></div></div>
+      <div class="dstep"><div class="dstep-n">🎲</div><div class="dstep-b"><div class="dstep-t">Monte Carlo Charts (setelah klik ▶ Jalankan MC)</div><div class="dstep-d"><b>Distribusi P0:</b> Histogram sebaran kemungkinan P0 — ekor kanan = risiko lonjakan kemiskinan. <b>Confidence Band GIC:</b> Band biru di sekitar GIC — persentil dengan band seluruhnya di atas nol = pasti tumbuh positif. <b>Distribusi Gini &amp; Exit Time:</b> CI untuk ketimpangan dan waktu keluar kemiskinan.</div></div></div>
+      <div class="dref">📚 Pen (1971); Ravallion &amp; Chen (2003); Haughton &amp; Khandker (2009) Bab 6</div>
+    </div>
+
+    <!-- FGT -->
+    <div class="ds" id="doc-fgt">
+      <h2>⑦ FGT Suite</h2>
+      <h3>Tiga Ukuran Kemiskinan</h3>
+      <p>Foster, Greer &amp; Thorbecke (1984) memperkenalkan kelas ukuran kemiskinan yang dapat diurai per subkelompok:</p>
+      <div class="formula">P₀ (α=0): Headcount = % penduduk di bawah garis kemiskinan
+P₁ (α=1): Poverty Gap = rata-rata defisit pendapatan (seberapa jauh dari GK)
+P₂ (α=2): Severity = menimbang kemiskinan ekstrem lebih berat
+
+Watts Index: W = (1/N) Σ ln(z/yᵢ) untuk yᵢ &lt; z
+Exit Time:   T = W / g_poor  (Morduch 1998)</div>
+      <h3>Cara Membaca Setiap Output</h3>
+      <div class="dstep"><div class="dstep-n">📊</div><div class="dstep-b"><div class="dstep-t">Tabel FGT Summary</div><div class="dstep-d"><b>P₀ tinggi, P₁ rendah:</b> Banyak yang miskin tapi dekat dengan garis kemiskinan — intervensi kecil bisa bebaskan banyak orang. <b>P₁/P₀ mendekati 1:</b> Si miskin sangat jauh dari GK (deep poverty) — butuh transfer sosial besar. <b>P₂ &gt;&gt; P₁²:</b> Ada subkelompok sangat ekstrem miskin — perlu targeting ketat.</div></div></div>
+      <div class="dstep"><div class="dstep-n">⏱️</div><div class="dstep-b"><div class="dstep-t">Exit Time (Waktu Keluar Kemiskinan)</div><div class="dstep-d"><b>&lt;5 tahun:</b> Growth cukup kuat, pertahankan trajectory. <b>5–15 tahun:</b> Perlu akselerasi program pemberdayaan. <b>&gt;20 tahun:</b> Butuh intervensi redistribusi aktif, tidak bisa mengandalkan pertumbuhan saja. <b>∞ (tak hingga):</b> Growth nol/negatif untuk kelompok miskin — kemiskinan struktural.</div></div></div>
+      <div class="dstep"><div class="dstep-n">📈</div><div class="dstep-b"><div class="dstep-t">Distribusi P₀ dan P₁ (Histogram)</div><div class="dstep-d">Ekor kanan panjang = risiko spike kemiskinan dalam skenario buruk. Pertimbangkan buffer anggaran perlindungan sosial untuk mengcover skenario P90 (terburuk 10%).</div></div></div>
+      <div class="dref">📚 Foster, Greer &amp; Thorbecke (1984); Watts (1968); Morduch (1998); Haughton &amp; Khandker (2009) Bab 4</div>
+    </div>
+
+    <!-- KUZNETS -->
+    <div class="ds" id="doc-kuznets">
+      <h2>⑧ Kuznets Curve</h2>
+      <h3>Hipotesis Kuznets (1955)</h3>
+      <p>Dalam perjalanan pembangunan, ketimpangan (Gini) pertama <b>naik</b> saat peralihan agraris→industri, lalu <b>turun</b> setelah melampaui turning point — membentuk kurva ∩. Namun hipotesis ini <b>kontroversial</b> secara empiris.</p>
+      <h3>Cara Membaca Setiap Output</h3>
+      <div class="dstep"><div class="dstep-n">📈</div><div class="dstep-b"><div class="dstep-t">Trayektori Kuznets (multi-path)</div><div class="dstep-d"><b>Garis-garis tipis biru:</b> Jalur simulasi individual — masing-masing representasi satu kemungkinan masa depan. <b>Garis kuning tebal (Median):</b> Trayektori paling mungkin. <b>Garis merah &amp; hijau putus:</b> Batas bawah (P10) dan atas (P90) confidence band. <b>Makin lebar band:</b> Ketidakpastian trayektori makin besar.</div></div></div>
+      <div class="dstep"><div class="dstep-n">📍</div><div class="dstep-b"><div class="dstep-t">Posisi pada Kurva &amp; Turning Point</div><div class="dstep-d"><b>PDRB/kapita saat ini &lt; Turning Point:</b> Masih di fase rising inequality — perlu kebijakan redistribusi aktif, jangan menunggu proses alami. <b>Tahun ke Turning Point:</b> Jika &gt;30 tahun, intervensi eksogen sangat diperlukan (reformasi pajak, akses pendidikan).</div></div></div>
+      <div class="dwarn"><b>Peringatan:</b> Ravallion (2007) menunjukkan tidak ada korelasi signifikan antara growth dan ΔGini lintas negara. Banyak negara tumbuh cepat dengan Gini terus naik. Gunakan sebagai referensi kerangka, bukan prediksi deterministic.</div>
+      <div class="dref">📚 Kuznets (1955); Lewis (1954); Deininger &amp; Squire (1996); Ravallion (2007)</div>
+    </div>
+
+    <!-- SENSITIVITY -->
+    <div class="ds" id="doc-sensitivity">
+      <h2>⑨ Sensitivity Analysis</h2>
+      <h3>Mengapa Perlu Sensitivity Analysis?</h3>
+      <p>Setiap parameter dalam SIMON adalah estimasi — bukan nilai pasti. Sensitivity analysis menjawab: <b>"Jika estimasi saya salah 10%, seberapa besar kesalahan proyeksi yang dihasilkan?"</b></p>
+      <h4>Metode: One-At-A-Time (OAT)</h4>
+      <div class="formula">S(θᵢ) = |ΔOutput/Output| / |Δθᵢ/θᵢ|
+       = elastisitas output terhadap parameter θᵢ</div>
+      <h3>Cara Membaca Setiap Output</h3>
+      <div class="dstep"><div class="dstep-n">🌪️</div><div class="dstep-b"><div class="dstep-t">Tornado Chart</div><div class="dstep-d">Parameter dengan batang terpanjang = paling sensitif = paling kritis. <b>KRITIS (&gt;20%, merah):</b> Wajib kalibrasi dari data BPS aktual. Kesalahan 10% dalam estimasi akan membuat proyeksi meleset hingga 2%+. <b>PENTING (5–20%, kuning):</b> Gunakan estimasi terbaik dari literatur. <b>RENDAH (&lt;5%, hijau):</b> Nilai default sudah memadai.</div></div></div>
+      <div class="dstep"><div class="dstep-n">📋</div><div class="dstep-b"><div class="dstep-t">Tabel Detail Sensitivity</div><div class="dstep-d">Menunjukkan sensitivitas untuk perturbasi naik (+) dan turun (−) secara terpisah. Jika sensitvitas (+) &gt;&gt; sensitvitas (−) = <em>asimetris</em> — parameter ini lebih berbahaya jika diestimasi terlalu tinggi.</div></div></div>
+      <div class="dgreen"><b>Implikasi praktis:</b> Fokuskan upaya &amp; biaya pengumpulan data pada parameter KRITIS. Parameter RENDAH bisa menggunakan nilai default tanpa mengorbankan akurasi material.</div>
+      <div class="dref">📚 Saltelli et al. (2008) — Global Sensitivity Analysis</div>
+    </div>
+
+    <!-- BACKTEST -->
+    <div class="ds" id="doc-backtest">
+      <h2>⑩ Backtesting &amp; Validasi</h2>
+      <h3>Mengapa Backtesting Penting?</h3>
+      <p>Backtesting adalah cara paling langsung mengukur kepercayaan model. Prinsip: gunakan data historis hingga tahun T-n, simulasikan n tahun ke depan, bandingkan dengan data aktual BPS yang sudah diketahui.</p>
+      <h3>Cara Membaca Setiap Output</h3>
+      <div class="dstep"><div class="dstep-n">📊</div><div class="dstep-b"><div class="dstep-t">Coverage Rate</div><div class="dstep-d">Persentase tahun aktual yang jatuh dalam confidence interval simulasi. <b>Idealnya Coverage Rate ≈ level CI yang dipilih ± 15%.</b> Misal pilih CI 80% → Coverage Rate harusnya antara 65–95%. <b>Coverage rendah:</b> σ terlalu kecil (naikkan volatilitas). <b>Coverage terlalu tinggi:</b> σ terlalu besar (turunkan volatilitas).</div></div></div>
+      <div class="dstep"><div class="dstep-n">📉</div><div class="dstep-b"><div class="dstep-t">MAPE (Mean Absolute Percentage Error)</div><div class="dstep-d">Rata-rata selisih antara proyeksi mean dan aktual BPS. <b>&lt;5%:</b> Sangat baik. <b>5–10%:</b> Baik. <b>10–20%:</b> Cukup, pertimbangkan rekalibrasi. <b>&gt;20%:</b> Perlu rekalibrasi μ dan/atau σ secara signifikan. Sumber utama MAPE yang tinggi biasanya adalah bias dalam estimasi μ.</div></div></div>
+      <div class="dstep"><div class="dstep-n">⚖️</div><div class="dstep-b"><div class="dstep-t">Bias Sistematis</div><div class="dstep-d"><b>Bias positif (model over-estimate):</b> Turunkan μ. <b>Bias negatif (model under-estimate):</b> Naikkan μ. <b>|Bias| &lt;5%:</b> Tidak ada bias sistematis yang signifikan — model terkalibrasi dengan baik.</div></div></div>
+      <div class="dstep"><div class="dstep-n">📈</div><div class="dstep-b"><div class="dstep-t">Grafik Simulasi vs Aktual</div><div class="dstep-d"><b>Segitiga kuning:</b> Data aktual BPS. <b>Garis biru putus:</b> Mean simulasi. <b>Area hijau-merah:</b> Confidence interval. <b>HIT (✓):</b> Aktual jatuh dalam CI. <b>MISS (✗):</b> Aktual di luar CI — indikasi structural break atau parameter yang tidak tepat.</div></div></div>
+      <div class="dwarn"><b>Catatan:</b> Backtesting memvalidasi konsistensi dengan data historis. Tidak menjamin akurasi untuk masa depan, terutama saat ada structural breaks seperti pandemi atau krisis global.</div>
+      <div class="dref">📚 Jorion (2007) — Value at Risk; BPS Metodologi PDRB</div>
+    </div>
+
+    <!-- PARAMS -->
+    <div class="ds" id="doc-params">
+      <h2>📋 Panduan Cepat Parameter</h2>
+      <table class="dtbl"><thead><tr><th>Parameter</th><th>Sumber Terbaik</th><th>Nilai Tipikal Jawa Tengah</th></tr></thead><tbody>
+        <tr><td>μ PDRB</td><td>CAGR dari tabel BPS 10 tahun: (PDRB_akhir/PDRB_awal)^(1/10)−1</td><td>4–6%</td></tr>
+        <tr><td>σ PDRB</td><td>=STDEV() dari kolom growth rate tahunan di Excel</td><td>1.5–3%</td></tr>
+        <tr><td>Gini</td><td>BPS Susenas — Gini Ratio publikasi tahunan (September)</td><td>0.30–0.38</td></tr>
+        <tr><td>Garis Kemiskinan</td><td>BPS — Data Kemiskinan Kab/Kota (September)</td><td>Rp 380–480 rb/kap/bln</td></tr>
+        <tr><td>Koef. Okun</td><td>Regresi OLS: TPT ~ PDRB growth, data BPS Sakernas</td><td>0.3–0.6</td></tr>
+        <tr><td>Elastisitas Kemiskinan</td><td>≈ −2 × (1 − Gini) atau regresi historis</td><td>−1.0 s.d. −1.8</td></tr>
+        <tr><td>Data Persentil P1–P100</td><td>BPS Susenas — Tabel Distribusi Pengeluaran Per Kapita</td><td>Interpolasi dari D1–D10</td></tr>
+        <tr><td>Turning Point Kuznets</td><td>Regresi kuadratik Gini ~ PDRB/kap historis</td><td>Rp 50–80 juta/kap</td></tr>
+      </tbody></table>
+    </div>
+
+    <!-- FAQ -->
+    <div class="ds" id="doc-faq">
+      <h2>❓ FAQ</h2>
+      <div class="dfaq"><div class="dfaq-q" onclick="this.parentElement.classList.toggle('open')"><span>Berapa iterasi MC yang cukup?</span></div><div class="dfaq-a">10.000 sudah sangat memadai untuk analisis kebijakan. StdErr mean ≈ σ/√N. Untuk N=10.000 dan σ=2%, StdErr ≈ 0.02%. Menaikkan ke 50.000 hanya memberikan perbaikan marginal. Gunakan N=50.000 hanya untuk penelitian akademis yang butuh presisi sangat tinggi.</div></div>
+      <div class="dfaq"><div class="dfaq-q" onclick="this.parentElement.classList.toggle('open')"><span>Hasil berbeda setiap kali dijalankan — normal?</span></div><div class="dfaq-a">Ya, normal dan diinginkan. MC menggunakan bilangan acak, sehingga hasil sedikit berbeda tiap run. Ini mencerminkan sampling variability yang mengecil seiring besarnya N. Pada N=10.000, perbedaan antar run biasanya &lt;0.1% — tidak material untuk analisis kebijakan.</div></div>
+      <div class="dfaq"><div class="dfaq-q" onclick="this.parentElement.classList.toggle('open')"><span>Bagaimana jika MAPE Backtesting &gt;15%?</span></div><div class="dfaq-a">(1) Panjangkan data kalibrasi minimal 10 tahun. (2) Periksa apakah ada structural break (pandemi 2020) — pisahkan periode, gunakan data pasca-break. (3) Pertimbangkan model Mean-Reverting (Ornstein-Uhlenbeck) jika PDRB menunjukkan pola reversion ke tren. (4) Pendekkan horizon proyeksi — MAPE naik tajam untuk proyeksi &gt;5 tahun.</div></div>
+      <div class="dfaq"><div class="dfaq-q" onclick="this.parentElement.classList.toggle('open')"><span>Apa perbedaan Mode A dan B di Pen's Parade?</span></div><div class="dfaq-a">Mode A: semua persentil tumbuh % sama — cocok untuk analisis cepat. Mode B: tiap persentil diisi growth berbeda — lebih realistis untuk simulasi skenario pro-poor vs pro-rich secara eksplisit. Setelah mengisi tabel Mode B, wajib klik ▶ Terapkan &amp; Refresh agar output diperbarui.</div></div>
+      <div class="dfaq"><div class="dfaq-q" onclick="this.parentElement.classList.toggle('open')"><span>Mengapa P0 naik meski ada pertumbuhan?</span></div><div class="dfaq-a">Terjadi ketika inflasi GK &gt; pertumbuhan Pen's Parade. Garis kemiskinan naik lebih cepat dari konsumsi riil kelompok miskin → titik perpotongan bergeser kanan → lebih banyak persentil "jatuh miskin" meski pendapatan nominal naik. Ini sering terjadi saat inflasi pangan tinggi.</div></div>
+      <div class="dfaq"><div class="dfaq-q" onclick="this.parentElement.classList.toggle('open')"><span>Bagaimana menggunakan output untuk dokumen RKPD/RPJMD?</span></div><div class="dfaq-a">(1) Gunakan P50 (median) sebagai proyeksi baseline, bukan mean. (2) Sertakan range P10–P90 sebagai sensitivity range dalam analisis skenario. (3) Cantumkan asumsi parameter (μ, σ, horizon) secara eksplisit dalam lampiran metodologi. (4) Sertakan nilai MAPE &amp; Coverage Rate dari backtesting sebagai indikator kepercayaan model. (5) Tambahkan caveat: "Hasil simulasi tidak menangkap structural breaks dan perubahan kebijakan besar."</div></div>
+      <div class="dfaq"><div class="dfaq-q" onclick="this.parentElement.classList.toggle('open')"><span>GIC menanjak ke kanan — apa artinya?</span></div><div class="dfaq-a">Pertumbuhan lebih dinikmati kelompok kaya (non pro-poor). Terjadi saat: pertumbuhan dikuasai sektor kapital-intensif (tambang, perbankan), inflasi pangan menekan daya beli kelompok bawah, atau akses peluang ekonomi tidak merata. Kebijakan: fokus sektor padat karya, subsidi pangan tepat sasaran, kredit UMKM.</div></div>
+      <div class="dfaq"><div class="dfaq-q" onclick="this.parentElement.classList.toggle('open')"><span>Apa itu Poverty Exit Time dan cara menggunakannya?</span></div><div class="dfaq-a">Estimasi tahun rata-rata kelompok miskin keluar kemiskinan jika growth berlanjut. Formula: T = W/g_poor (Watts Index dibagi mean growth persentil miskin). Gunakan untuk: menilai apakah growth cukup (&lt;5 tahun = ya), memprioritaskan intervensi (T &gt;20 tahun = butuh redistribusi aktif), dan membandingkan efektivitas antar skenario kebijakan.</div></div>
+    </div>
+
+    <!-- REFS -->
+    <div class="ds" id="doc-refs">
+      <h2>📚 Referensi</h2>
+      <div class="dref"><b>Kemiskinan &amp; Distribusi:</b><br>Haughton &amp; Khandker (2009). Handbook on Poverty and Inequality. World Bank.<br>Foster, Greer &amp; Thorbecke (1984). Econometrica, 52(3).<br>Watts (1968). On Understanding Poverty, Basic Books.<br>Morduch (1998). Economics Letters, 59(3).<br>Pen (1971). Income Distribution. Praeger.</div>
+      <div class="dref"><b>Pro-Poor Growth &amp; GIC:</b><br>Ravallion &amp; Chen (2003). Economics Letters, 78(1).<br>Dollar &amp; Kraay (2002). Journal of Economic Growth, 7(3).<br>Ravallion (2007). Inequality and Poverty Re-Examined, Oxford.</div>
+      <div class="dref"><b>Bourguignon &amp; Dekomposisi:</b><br>Bourguignon (2003). MIT Press.<br>Datt &amp; Ravallion (1991). Journal of Development Economics, 38(2).<br>Ravallion (1997). Economics Letters, 56(1).</div>
+      <div class="dref"><b>Monte Carlo &amp; Stochastic:</b><br>Black &amp; Scholes (1973). Journal of Political Economy, 81(3).<br>Dixit &amp; Pindyck (1994). Investment under Uncertainty. Princeton UP.<br>Saltelli et al. (2008). Global Sensitivity Analysis. Wiley.</div>
+      <div class="dref"><b>Nowcasting:</b><br>Giannone, Reichlin &amp; Small (2008). Journal of Monetary Economics, 55(4).<br>OECD (2008). OECD System of Composite Leading Indicators.</div>
+      <div class="dref"><b>Kuznets:</b><br>Kuznets (1955). American Economic Review, 45(1).<br>Lewis (1954). Manchester School, 22(2).<br>Deininger &amp; Squire (1996). World Bank Economic Review, 10(3).</div>
+      <div class="dref"><b>Data Indonesia:</b><br>BPS (2020). Metodologi PDRB.<br>BPS (2014). Metodologi IPM (UNDP 2010).<br>BPS (berbagai tahun). Pengeluaran Konsumsi Penduduk (Susenas).<br>Bank Indonesia. Laporan Perekonomian Indonesia.</div>
+    </div>
+
+  </div><!-- /docs-content -->
+</div><!-- /docs-modal -->
+</div><!-- /docs-overlay -->
+<script>
+/* ═══════════════════ SHARED ═══════════════════ */
+const $=id=>document.getElementById(id);
+const v=id=>parseFloat($(id).value)||0;
+const vs=id=>$(id).value;
+function sv(id,val,suf,fmt){let s;if(fmt==='0k')s=val>=1000?(val/1000).toFixed(0)+'k':val+'';else if(fmt==='0f')s=Math.round(val)+suf;else if(fmt==='1f')s=val.toFixed(1)+suf;else if(fmt==='2f')s=val.toFixed(2)+suf;else if(fmt==='3f')s=val.toFixed(3)+suf;else s=val+suf;$(id).textContent=s;}
+function randn(){let u=0,v2=0;while(!u)u=Math.random();while(!v2)v2=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v2);}
+function pct(arr,p){const s=[...arr].sort((a,b)=>a-b);return s[Math.max(0,Math.floor(p/100*(s.length-1)))];}
+function avg(arr){return arr.reduce((a,b)=>a+b,0)/arr.length;}
+function fmt(n,d=1){return(+n).toFixed(d);}
+function fmtRp(n){return'Rp '+((n/1000).toFixed(1))+'T';}
+const CH={};
+function dc(id){if(CH[id]){CH[id].destroy();delete CH[id];}}
+const GO={grid:{color:'rgba(74,158,255,0.05)'},ticks:{color:'#4e6a88',font:{size:9}}};
+function animProg(id,cb){let p=0;const bar=$(id);bar.style.width='0%';const iv=setInterval(()=>{p=Math.min(p+4,93);bar.style.width=p+'%';if(p>=93){clearInterval(iv);setTimeout(()=>{bar.style.width='100%';setTimeout(()=>{bar.style.width='0%';cb();},300);},80);}},22);}
+function sw(id){const ids=['pdrb','poverty','unemp','nowcast','bourg','pens','fgt','kuznets','sensitivity','backtest'];document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('active',ids[i]===id));document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));$('pan-'+id).classList.add('active');}
+function histData(arr,bins=32){const mn=Math.min(...arr),mx=Math.max(...arr),bw=(mx-mn)/bins;const h=Array(bins).fill(0);arr.forEach(v2=>{const b=Math.min(Math.floor((v2-mn)/bw),bins-1);h[b]++;});return{labels:h.map((_,i)=>+(mn+i*bw).toFixed(1)),data:h};}
+
+/* ─── DOCS ─── */
+function openDocs(sec){$('docs-overlay').classList.add('open');showDoc(sec||'start');}
+function closeDocs(e){if(!e||e.target===$('docs-overlay'))$('docs-overlay').classList.remove('open');}
+function showDoc(id){document.querySelectorAll('.ds').forEach(d=>d.classList.remove('on'));document.querySelectorAll('.dnav').forEach(b=>b.classList.remove('on'));const el=$('doc-'+id);if(el)el.classList.add('on');document.querySelectorAll('.dnav').forEach(b=>{if(b.getAttribute('onclick')&&b.getAttribute('onclick').includes("'"+id+"'"))b.classList.add('on');});$('docs-content').scrollTop=0;}
+
+/* ─── PROB PANEL BUILDER ─── */
+function mkProbPanel(finals,label,unit,baseline,targets){
+  const mn=avg(finals),p10=pct(finals,10),p25=pct(finals,25),p50=pct(finals,50),p75=pct(finals,75),p90=pct(finals,90);
+  const N=finals.length;
+  const probUp=finals.filter(x=>x>baseline).length/N*100;
+  const probDown=finals.filter(x=>x<baseline).length/N*100;
+  const cvar10=avg(finals.filter(x=>x<=p10));
+
+  let targetRows='';
+  if(targets){targets.forEach(t=>{const probAbove=finals.filter(x=>x>t.val).length/N*100;
+      const probBelow=100-probAbove;
+      const isNeg=t.dir==='lt'||t.dir==='lt2'||t.dir==='lt5'||t.dir==='lt10'||t.dir==='kontraksi'||t.dir==='<';
+      const dispProb=isNeg?probBelow.toFixed(1):probAbove.toFixed(1);
+      const col=parseFloat(dispProb)>60?'var(--g)':parseFloat(dispProb)>40?'var(--a)':'var(--r)';
+      const dirLabel=t.dir==='plus5'?'>5%':t.dir==='plus3'?'>3%':t.dir==='gt'?'turun dari baseline':t.dir==='lt'||t.dir==='lt2'||t.dir==='lt5'||t.dir==='lt10'?'turun':t.dir==='kontraksi'?'kontraksi':('> '+t.val);
+      targetRows+=`<div class="prob-bar-wrap"><div class="prob-bar-label"><span>Prob. ${label} ${dirLabel}${unit}</span><span style="color:${col};font-weight:700">${dispProb}%</span></div><div class="prob-bar-track"><div class="prob-bar-fill" style="width:${dispProb}%;background:${col}" data-pct="${dispProb}%"></div></div></div>`;});}
+
+  return`<div class="prob-panel">
+    <div class="prob-title">🎲 Peluang Skenario Monte Carlo</div>
+    <div class="prob-grid">
+      <div class="prob-item"><div class="pi-label">Peluang ${label} NAIK dari baseline</div><div class="pi-val" style="color:${probUp>50?'var(--g)':'var(--r)'}">${probUp.toFixed(1)}%</div><div class="pi-desc">${probUp>70?'Sangat mungkin naik':probUp>50?'Lebih mungkin naik':'Lebih mungkin turun'}</div></div>
+      <div class="prob-item"><div class="pi-label">Peluang ${label} TURUN dari baseline</div><div class="pi-val" style="color:${probDown>50?'var(--g)':'var(--r)'}">${probDown.toFixed(1)}%</div><div class="pi-desc">${probDown>70?'Sangat mungkin turun':probDown>50?'Lebih mungkin turun':'Kurang mungkin turun'}</div></div>
+      <div class="prob-item"><div class="pi-label">Skenario Pesimis (P10)</div><div class="pi-val" style="color:var(--r)">${fmt(p10,1)}${unit}</div><div class="pi-desc">10% kemungkinan lebih buruk dari ini → gunakan untuk fiscal buffer</div></div>
+      <div class="prob-item"><div class="pi-label">Skenario Optimis (P90)</div><div class="pi-val" style="color:var(--g)">${fmt(p90,1)}${unit}</div><div class="pi-desc">10% kemungkinan lebih baik dari ini → target aspirasional RPJMD</div></div>
+      <div class="prob-item"><div class="pi-label">Proyeksi Median (P50)</div><div class="pi-val" style="color:var(--acc)">${fmt(p50,1)}${unit}</div><div class="pi-desc">Nilai tengah distribusi → dasar proyeksi RKPD</div></div>
+      <div class="prob-item"><div class="pi-label">Expected Shortfall (P10 avg)</div><div class="pi-val" style="color:var(--r)">${fmt(cvar10,1)}${unit}</div><div class="pi-desc">Rata-rata pada 10% skenario terburuk → worst case planning</div></div>
+    </div>
+    <div style="margin-top:10px">
+      <div class="prob-scenario">
+        <div class="ps-badge" style="background:rgba(255,107,107,.15);color:var(--r)">P10<br>${fmt(p10,1)}${unit}</div>
+        <div class="ps-badge" style="background:rgba(255,181,71,.15);color:var(--a)">P25<br>${fmt(p25,1)}${unit}</div>
+        <div class="ps-badge" style="background:rgba(74,158,255,.15);color:var(--acc)">P50<br>${fmt(p50,1)}${unit}</div>
+        <div class="ps-badge" style="background:rgba(0,229,160,.1);color:var(--g)">P75<br>${fmt(p75,1)}${unit}</div>
+        <div class="ps-badge" style="background:rgba(0,229,160,.15);color:var(--g)">P90<br>${fmt(p90,1)}${unit}</div>
+      </div>
+      ${targetRows}
+    </div>
+  </div>`;
+}
+
+/* ─── INTERPRETATION BUILDER ─── */
+function mkInterp(id,tips){
+  const inner=tips.map(t=>`<div class="tip"><span class="ti">${t.icon}</span><div class="tt"><b>${t.title}</b><br>${t.body}</div></div>`).join('');
+  return`<div class="interp"><div class="interp-hdr" onclick="togInterp('${id}')"><h4>🔍 Cara Membaca Output Ini</h4><span id="ii-${id}">▼ buka</span></div><div class="interp-body" id="ib-${id}">${inner}</div></div>`;
+}
+function togInterp(id){const el=$('ib-'+id),ic=$('ii-'+id);el.classList.toggle('open');ic.textContent=el.classList.contains('open')?'▲ tutup':'▼ buka';}
+
+/* ═══ SECTORS ═══ */
+const SECS=[{n:'Pertanian',sh:.28,c:'#00e5a0'},{n:'Industri',sh:.22,c:'#4a9eff'},{n:'Perdagangan',sh:.18,c:'#ffb547'},{n:'Konstruksi',sh:.10,c:'#ff6b6b'},{n:'Jasa Pemda',sh:.08,c:'#b47fff'},{n:'Transportasi',sh:.07,c:'#00d4ff'},{n:'Akomodasi',sh:.04,c:'#ff8fab'},{n:'Lainnya',sh:.03,c:'#7a8a9a'}];
+const selS=new Set([0,1,2,3]);
+function initSec(){$('sg').innerHTML=SECS.map((s,i)=>`<div class="si ${selS.has(i)?'on':''}" onclick="togS(${i})"><div class="sn">${s.n}</div><div class="ss">${(s.sh*100).toFixed(0)}%</div></div>`).join('');}
+function togS(i){selS.has(i)?selS.delete(i):selS.add(i);initSec();}
+
+/* ═══ MODULE 1: PDRB ═══ */
+let pdrbFinals=null;
+function runPDRB(){
+  animProg('pp',()=>{
+    const reg=vs('p-reg'),base=v('p-base'),mu=v('p-mu')/100,sig=v('p-sig')/100,T=v('p-hor'),n=v('p-n');
+    const finals=[],paths=[[],[],[]];
+    for(let i=0;i<n;i++){let s=base;for(let t=0;t<T;t++){s*=Math.exp((mu-.5*sig*sig)+sig*randn());if(i<3)paths[i].push(Math.round(s));}finals.push(Math.round(s));}
+    pdrbFinals=finals;
+    const mn=avg(finals),p10=pct(finals,10),p50=pct(finals,50),p90=pct(finals,90),cagr=((Math.pow(mn/base,1/T))-1)*100;
+    const{labels:hl,data:hd}=histData(finals);
+    const lbls=Array.from({length:T},(_,i)=>`T+${i+1}`);
+    const probG5=finals.filter(x=>((Math.pow(x/base,1/T)-1)*100)>5).length/n*100;
+    const probG3=finals.filter(x=>((Math.pow(x/base,1/T)-1)*100)>3).length/n*100;
+    const probNeg=finals.filter(x=>x<base).length/n*100;
+    $('pdrb-res').innerHTML=`
+    <div class="four">
+      <div class="mc"><div class="ml">Mean Proyeksi</div><div class="mv mb">${fmtRp(mn)}</div><div class="ms">${reg}</div></div>
+      <div class="mc"><div class="ml">Pesimis P10</div><div class="mv mr">${fmtRp(p10)}</div><div class="ms">Fiscal buffer</div></div>
+      <div class="mc"><div class="ml">Median P50</div><div class="mv mg">${fmtRp(p50)}</div><div class="ms">Dasar RKPD</div></div>
+      <div class="mc"><div class="ml">CAGR Proyeksi</div><div class="mv ma">${fmt(cagr,2)}%</div><div class="ms">per tahun</div></div>
+    </div>
+    ${mkProbPanel(finals.map(f=>{return ((Math.pow(f/base,1/T))-1)*100;}),'Growth CAGR','%',mu*100,[{val:5,dir:'plus5'},{val:3,dir:'plus3'},{val:0,dir:'kontraksi'}])}
+    <div class="cw"><div class="ct">Distribusi Proyeksi PDRB — ${reg} (${Math.round(n).toLocaleString()} iterasi)</div>
+      <div style="position:relative;height:165px"><canvas id="ch-pd-h"></canvas></div>
+      <div style="display:flex;gap:7px;margin-top:5px"><span class="bdg bp">P10: ${fmtRp(p10)}</span><span class="bdg bb">Median: ${fmtRp(p50)}</span><span class="bdg bo">P90: ${fmtRp(pct(finals,90))}</span></div>
+    </div>
+    ${mkInterp('pdrb',[
+      {icon:'📊',title:'Histogram distribusi PDRB',body:'Lebar histogram = besarnya ketidakpastian. Lonceng simetris = wajar. Condong kanan = ada peluang upside lebih besar — normal untuk model pertumbuhan eksponensial.'},
+      {icon:'📉',title:'P10 — Skenario Pesimis',body:'Hanya 10% simulasi menghasilkan PDRB lebih buruk dari ini. Rencanakan APBD agar tetap berjalan jika PDRB hanya setara P10. Ini adalah <em>batas bawah fiscal safety margin</em>.'},
+      {icon:'📊',title:'Median (P50) — Proyeksi Baseline',body:'Nilai tengah distribusi — gunakan sebagai dasar target RKPD/RPJMD dan proyeksi PAD. Lebih robust dari mean untuk distribusi skewed.'},
+      {icon:'🏭',title:'Kontribusi Sektor',body:'Batang hijau = sektor tumbuh di atas rata-rata → prioritas investasi. Batang merah = di bawah rata-rata → perlu transformasi atau dukungan kebijakan.'},
+    ])}
+    <div class="two">
+      <div class="cw"><div class="ct">3 Contoh Jalur Simulasi</div><div style="position:relative;height:140px"><canvas id="ch-pd-p"></canvas></div></div>
+      <div class="cw"><div class="ct">Growth per Sektor</div>${[...selS].map(i=>{const s=SECS[i];const g=((Math.pow(avg(finals)*s.sh/(base*s.sh),1/T))-1)*100;return`<div class="db"><div class="db-h"><span>${s.n}</span><span style="color:${g>0?'var(--g)':'var(--r)'}">${g>0?'+':''}${fmt(g,2)}%</span></div><div class="db-t"><div class="db-f" style="width:${Math.min(100,Math.abs(g)*7)}%;background:${s.c}"></div></div></div>`;}).join('')}</div>
+    </div>`;
+    dc('pd-h');dc('pd-p');
+    CH['pd-h']=new Chart($('ch-pd-h'),{type:'bar',data:{labels:hl,datasets:[{data:hd,backgroundColor:'rgba(74,158,255,.4)',borderColor:'#4a9eff',borderWidth:.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{...GO,ticks:{...GO.ticks,maxTicksLimit:8}},y:{...GO}}}});
+    CH['pd-p']=new Chart($('ch-pd-p'),{type:'line',data:{labels:lbls,datasets:paths.map((p,i)=>({data:p,borderColor:['#4a9eff','#00e5a0','#ffb547'][i],borderWidth:1.5,pointRadius:3,fill:false,tension:.3}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{...GO},y:{...GO,ticks:{...GO.ticks,callback:vv=>'Rp '+(vv/1000).toFixed(0)+'T'}}}}});
+  });
+}
+function expCSV(){if(!pdrbFinals)return;const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent([['Iterasi','PDRB'],...pdrbFinals.map((v2,i)=>[i+1,v2])].map(r=>r.join(',')).join('\n'));a.download='SIMON_PDRB.csv';a.click();}
+
+/* ═══ MODULE 2: POVERTY ═══ */
+function runPoverty(){
+  animProg('pvp',()=>{
+    const reg=vs('pv-reg'),bR=v('pv-rate'),bI=v('pv-ipm'),g=v('pv-g')/100,inf=v('pv-inf')/100,bs=v('pv-bs'),sig=v('pv-sg')/10,n=v('pv-n');
+    const net=-g*.4+inf*.3-(bs/500)*.15;
+    const finals=[];for(let i=0;i<n;i++)finals.push(Math.max(0,bR*(1+net+randn()*sig)));
+    const mn=avg(finals),p10=pct(finals,10),p50=pct(finals,50),p90=pct(finals,90);
+    const dI=g*.3-inf*.1+(bs/500)*.05,iN=bI*(1+dI);
+    const ahh=Math.min(75,68.5+dI*20),hls=Math.min(16,12.8+dI*10),rls=Math.min(15,7.2+dI*5),ppk=Math.min(15,11.5+dI*8);
+    const{labels:hl,data:hd}=histData(finals);
+    $('pov-res').innerHTML=`
+    <div class="four">
+      <div class="mc"><div class="ml">Mean Kemiskinan</div><div class="mv ma">${fmt(mn,2)}%</div><div class="ms">dari ${fmt(bR,1)}%</div></div>
+      <div class="mc"><div class="ml">Pesimis P90</div><div class="mv mr">${fmt(p90,2)}%</div><div class="ms">Fiscal buffer</div></div>
+      <div class="mc"><div class="ml">Median P50</div><div class="mv mg">${fmt(p50,2)}%</div><div class="ms">Dasar RPJMD</div></div>
+      <div class="mc"><div class="ml">IPM Proyeksi</div><div class="mv mb">${fmt(iN,2)}</div><div class="ms">dari ${fmt(bI,1)}</div></div>
+    </div>
+    ${mkProbPanel(finals,'Kemiskinan','%',bR,[{val:bR,dir:'lt'},{val:10,dir:'lt10'},{val:bR*1.1,dir:'gt'}])}
+    <div class="cw"><div class="ct">Distribusi Tingkat Kemiskinan — ${reg}</div>
+      <div style="position:relative;height:155px"><canvas id="ch-pv-h"></canvas></div>
+    </div>
+    ${mkInterp('pov',[
+      {icon:'🎯',title:'Peluang kemiskinan turun',body:'Persentase simulasi yang menghasilkan kemiskinan lebih rendah dari baseline. <em>Jika &lt;50%:</em> kondisi saat ini tidak cukup untuk menurunkan kemiskinan — perlu intervensi langsung.'},
+      {icon:'📊',title:'Histogram distribusi kemiskinan',body:'Ekor kanan panjang = risiko kemiskinan melonjak dalam skenario inflasi tinggi + growth lemah. Buffer program perlindungan sosial perlu mencakup skenario P90.'},
+      {icon:'⚠️',title:'Skenario inflasi tinggi',body:'Jika inflasi &gt; growth, efek net bisa positif (kemiskinan naik) meski ada pertumbuhan nominal. Kelompok miskin menghabiskan 85–90% pendapatan untuk pangan — lebih rentan terhadap inflasi.'},
+    ])}
+    <div class="cw"><div class="ct">Proyeksi Komponen IPM — ${reg}</div>
+    <div class="ipm-g">${[['IPM',fmt(iN,2),'var(--acc)',iN,100],['AHH (th)',fmt(ahh,2),'var(--g)',ahh,85],['HLS (th)',fmt(hls,2),'var(--a)',hls,18],['RLS (th)',fmt(rls,2),'var(--p)',rls,15],['PPK (jt)',fmt(ppk,2),'var(--r)',ppk,15],['ΔIPM',(iN>bI?'+':'')+fmt(iN-bI,2),iN>bI?'var(--g)':'var(--r)',Math.abs(iN-bI),3]].map(([l,val,c,raw,mx])=>`<div class="ic"><div class="il">${l}</div><div class="iv" style="color:${c}">${val}</div><div class="ig"><div class="igf" style="width:${Math.min(100,(raw/+mx)*100)}%;background:${c}"></div></div></div>`).join('')}</div>
+    <div style="font-size:10px;color:var(--muted);margin-top:8px">💡 <b>Cara baca gauge:</b> Bar pendek/merah = komponen memburuk → prioritas intervensi kebijakan. AHH&gt;72th, HLS&gt;13th, RLS&gt;8th = kategori "Tinggi" BPS.</div></div>`;
+    dc('pv-h');
+    CH['pv-h']=new Chart($('ch-pv-h'),{type:'bar',data:{labels:hl,datasets:[{data:hd,backgroundColor:'rgba(255,181,71,.4)',borderColor:'#ffb547',borderWidth:.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{...GO,ticks:{...GO.ticks,maxTicksLimit:8}},y:{...GO}}}});
+  });
+}
+
+/* ═══ MODULE 3: UNEMPLOYMENT ═══ */
+function runUnemp(){
+  animProg('unp',()=>{
+    const reg=vs('un-reg'),bT=v('un-tpt'),lfp=v('un-lfp'),g=v('un-g')/100,ok=v('un-ok'),ab=v('un-ab')/100,sig=v('un-sg')/10,n=v('un-n');
+    const d=-ok*g-ab*.5;const finals=[];
+    for(let i=0;i<n;i++)finals.push(Math.max(0,bT*(1+d+randn()*sig)));
+    const mn=avg(finals),p10=pct(finals,10),p50=pct(finals,50),p90=pct(finals,90),absM=Math.round(lfp*1000*mn/100);
+    const{labels:hl,data:hd}=histData(finals);
+    const sN=['Pertanian','Industri','Perdagangan','Konstruksi','Jasa'],sH=[.32,.24,.20,.13,.11];
+    const sA=sH.map(s=>Math.round((bT-mn)*lfp*1000*.01*s));
+    $('unemp-res').innerHTML=`
+    <div class="four">
+      <div class="mc"><div class="ml">TPT Mean</div><div class="mv mb">${fmt(mn,2)}%</div><div class="ms">dari ${fmt(bT,1)}%</div></div>
+      <div class="mc"><div class="ml">Pesimis P90</div><div class="mv mr">${fmt(p90,2)}%</div></div>
+      <div class="mc"><div class="ml">Median P50</div><div class="mv mg">${fmt(p50,2)}%</div></div>
+      <div class="mc"><div class="ml">Penganggur Mean</div><div class="mv ma">${(absM/1000).toFixed(1)}rb jiwa</div></div>
+    </div>
+    ${mkProbPanel(finals,'TPT','%',bT,[{val:bT,dir:'lt'},{val:5,dir:'lt5'},{val:bT*1.2,dir:'gt'}])}
+    <div class="two">
+      <div class="cw"><div class="ct">Distribusi TPT — ${reg}</div>
+        <div style="position:relative;height:150px"><canvas id="ch-un-h"></canvas></div>
+      </div>
+      <div class="cw"><div class="ct">Penyerapan TK per Sektor (ribu jiwa)</div>
+        <div style="position:relative;height:150px"><canvas id="ch-un-s"></canvas></div>
+      </div>
+    </div>
+    ${mkInterp('unemp',[
+      {icon:'📊',title:'Distribusi TPT',body:'Bandingkan TPT proyeksi dengan TPT nasional (~5.3%) dan rata-rata Jawa Tengah. Peluang TPT turun menunjukkan seberapa yakin kondisi saat ini dapat menurunkan pengangguran.'},
+      {icon:'🏭',title:'Penyerapan TK per Sektor',body:'Batang hijau = sektor menyerap TK → prioritaskan investasi dan dukungan. Batang merah = sektor melepas TK → perlu program alih profesi atau pelatihan vokasi.'},
+      {icon:'⚖️',title:'Diagnosa Jobless Growth',body:'Jika koefisien Okun &lt;0.3, pertumbuhan tidak efektif menyerap pengangguran. Perlu kebijakan padat karya, insentif UMKM, dan pelatihan vokasi yang lebih agresif.'},
+    ])}`;
+    dc('un-h');dc('un-s');
+    CH['un-h']=new Chart($('ch-un-h'),{type:'bar',data:{labels:hl,datasets:[{data:hd,backgroundColor:'rgba(0,229,160,.38)',borderColor:'#00e5a0',borderWidth:.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{...GO,ticks:{...GO.ticks,maxTicksLimit:8}},y:{...GO}}}});
+    CH['un-s']=new Chart($('ch-un-s'),{type:'bar',data:{labels:sN,datasets:[{data:sA.map(x=>+(x/1000).toFixed(1)),backgroundColor:sA.map(x=>x>=0?'rgba(0,229,160,.45)':'rgba(255,107,107,.45)'),borderColor:sA.map(x=>x>=0?'#00e5a0':'#ff6b6b'),borderWidth:1,borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{...GO},y:{...GO,ticks:{...GO.ticks,callback:vv=>vv+'rb'}}}}});
+  });
+}
+
+/* ═══ MODULE 4: NOWCAST ═══ */
+function ncW(){['k','l','e','i','s'].forEach(id=>{$('nc-'+id+'-v').textContent=$('nc-'+id).value+'%';});const tot=['k','l','e','i','s'].reduce((s,id)=>s+parseInt($('nc-'+id).value),0);$('nc-w').style.display=tot>100?'block':'none';}
+function runNowcast(){
+  animProg('ncp',()=>{
+    const reg=vs('nc-reg'),base=v('nc-base');
+    const ws=['k','l','e','i','s'].map(id=>parseInt($('nc-'+id).value)/100);
+    const tot=ws.reduce((a,b)=>a+b,0)||1;
+    const sigs=[.062,.041,-.018,.035,.028],nms=['Kredit Perbankan','Kons. Listrik','Volume Ekspor','Idx Harga Prod.','Sentiment Media'],cols=['#4a9eff','#00e5a0','#ff6b6b','#ffb547','#b47fff'];
+    let comp=0;ws.forEach((w,i)=>{comp+=(w/tot)*sigs[i];});
+    const n=10000,sig=.008,sims=[];
+    for(let i=0;i<n;i++)sims.push(Math.round(base*(1+comp+randn()*sig)));
+    const mn=avg(sims),p10=pct(sims,10),p50=pct(sims,50),p90=pct(sims,90);
+    const qD=Array.from({length:4},(_,i)=>Math.round(base*(1+comp*(i+1)/4+randn()*sig*.3)));
+    $('nc-res').innerHTML=`
+    <div class="four">
+      <div class="mc"><div class="ml">Nowcast PDRB</div><div class="mv mb">${fmtRp(mn)}</div><div class="ms">${reg}</div></div>
+      <div class="mc"><div class="ml">Batas Bawah 10%</div><div class="mv mr">${fmtRp(p10)}</div></div>
+      <div class="mc"><div class="ml">Median</div><div class="mv mg">${fmtRp(p50)}</div></div>
+      <div class="mc"><div class="ml">Sinyal Komposit</div><div class="mv ${comp>=0?'mg':'mr'}">${comp>=0?'+':''}${(comp*100).toFixed(3)}%</div></div>
+    </div>
+    ${mkProbPanel(sims.map(s=>(s-base)/base*100),'Growth Nowcast','%',comp*100,[{val:0,dir:'>'},{val:comp*100,dir:'>'}])}
+    <div class="two">
+      <div class="cw"><div class="ct">Kontribusi Leading Indicator</div>
+        ${nms.map((nm,i)=>{const w=ws[i]/tot,c=w*sigs[i]*100;return`<div class="rr"><span class="rn">${nm}</span><div style="display:flex;align-items:center;gap:5px"><div style="width:45px;height:3px;background:var(--card2);border-radius:2px;overflow:hidden"><div style="width:${w*100}%;height:100%;background:${cols[i]}"></div></div><span class="rv" style="color:${c>=0?'var(--g)':'var(--r)'}">${c>=0?'+':''}${c.toFixed(3)}%</span></div></div>`;}).join('')}
+        <div class="rr" style="border-top:0.5px solid var(--b2);margin-top:4px;padding-top:5px"><span style="font-size:10px;font-weight:600;color:var(--text)">Total Komposit</span><span class="rv" style="color:${comp>=0?'var(--g)':'var(--r)'};">${comp>=0?'+':''}${(comp*100).toFixed(3)}%</span></div>
+      </div>
+      <div class="cw"><div class="ct">Proyeksi Kuartalan ${new Date().getFullYear()}</div><div style="position:relative;height:175px"><canvas id="ch-nc-q"></canvas></div></div>
+    </div>
+    ${mkInterp('nc',[
+      {icon:'📡',title:'Nowcast PDRB & CI',body:'Estimasi PDRB sebelum data resmi BPS tersedia. CI lebar = indikator saling bertentangan → ketidakpastian tinggi, perlu validasi lapangan.'},
+      {icon:'📊',title:'Kontribusi per Indikator',body:'Bar menunjukkan bobot indikator. Nilai % = kontribusi aktual ke sinyal komposit. Merah = menarik proyeksi ke bawah. Panjang bar = bobotnya dalam model.'},
+      {icon:'📅',title:'Proyeksi Kuartalan',body:'Distribusi PDRB per kuartal — berguna untuk antisipasi target PAD intra-tahun dan penyesuaian APBD-Perubahan.'},
+    ])}`;
+    dc('nc-q');
+    CH['nc-q']=new Chart($('ch-nc-q'),{type:'bar',data:{labels:['Q1','Q2','Q3','Q4'],datasets:[{data:qD,backgroundColor:'rgba(74,158,255,.45)',borderColor:'#4a9eff',borderWidth:1,borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{...GO},y:{...GO,ticks:{...GO.ticks,callback:vv=>'Rp '+(vv/1000).toFixed(1)+'T'}}}}});
+  });
+}
+
+/* ═══ MODULE 5: BOURGUIGNON ═══ */
+function runBourg(){
+  animProg('bgp',()=>{
+    const reg=vs('bg-reg'),p0=v('bg-p0'),g0=v('bg-g0'),y0=v('bg-y0'),gr=v('bg-g')/100,dg=v('bg-dg'),el=v('bg-el'),T=v('bg-hor'),n=v('bg-n');
+    const growEfx=[],redEfx=[],finP=[],finG=[],finY=[];
+    for(let i=0;i<n;i++){const gSh=randn()*.004,giSh=randn()*.004;const yT=y0*Math.pow(1+gr+gSh,T),gT=Math.max(.15,Math.min(.68,g0+dg*T+giSh));const ge=el*(gr+gSh)*T,re=(gT-g0)*(-el*.5),pT=Math.max(0,p0*(1+ge+re));growEfx.push(ge*100);redEfx.push(re*100);finP.push(pT);finG.push(gT);finY.push(yT);}
+    const mnP=avg(finP),mnG=avg(finG),mnY=avg(finY),mnGe=avg(growEfx),mnRe=avg(redEfx);
+    const p10P=pct(finP,10),p50P=pct(finP,50),p90P=pct(finP,90);
+    const gS=Math.abs(mnGe)/(Math.abs(mnGe)+Math.abs(mnRe)+.001)*100,rS=Math.abs(mnRe)/(Math.abs(mnGe)+Math.abs(mnRe)+.001)*100;
+    const{labels:hl,data:hd}=histData(finP);
+    $('bg-res').innerHTML=`
+    <div class="four">
+      <div class="mc"><div class="ml">Kemiskinan T+${T}</div><div class="mv ${mnP<p0?'mg':'mr'}">${fmt(mnP,2)}%</div><div class="ms">dari ${fmt(p0,1)}%</div></div>
+      <div class="mc"><div class="ml">Gini Proyeksi</div><div class="mv ma">${fmt(mnG,3)}</div><div class="ms">dari ${fmt(g0,3)}</div></div>
+      <div class="mc"><div class="ml">PDRB/Kap T+${T}</div><div class="mv mb">Rp${fmt(mnY,1)}jt</div></div>
+      <div class="mc"><div class="ml">Prob. Kemiskinan ↓</div><div class="mv mp">${fmt(finP.filter(x=>x<p0).length/n*100,1)}%</div></div>
+    </div>
+    ${mkProbPanel(finP,'Kemiskinan','%',p0,[{val:p0,dir:'lt'},{val:p0*0.9,dir:'lt2'}])}
+    <div class="two">
+      <div class="cw"><div class="ct">Bourguignon Triangle — ${reg}</div>
+        <svg viewBox="0 0 320 240" width="100%" style="max-height:210px">
+          <polygon points="160,22 295,208 25,208" fill="none" stroke="rgba(74,158,255,0.18)" stroke-width="1.5"/>
+          <circle cx="160" cy="22" r="22" fill="rgba(74,158,255,0.12)" stroke="#4a9eff" stroke-width="1.2"/>
+          <text x="160" y="17" text-anchor="middle" font-size="8" fill="#4e6a88">PERTUMBUHAN</text>
+          <text x="160" y="28" text-anchor="middle" font-size="10" font-weight="700" fill="#4a9eff">${fmt(gr*100,1)}%/th</text>
+          <circle cx="295" cy="208" r="22" fill="rgba(255,181,71,0.12)" stroke="#ffb547" stroke-width="1.2"/>
+          <text x="295" y="203" text-anchor="middle" font-size="8" fill="#4e6a88">KETIMPANGAN</text>
+          <text x="295" y="214" text-anchor="middle" font-size="10" font-weight="700" fill="#ffb547">${fmt(mnG,3)}</text>
+          <circle cx="25" cy="208" r="22" fill="rgba(255,107,107,0.12)" stroke="#ff6b6b" stroke-width="1.2"/>
+          <text x="25" y="203" text-anchor="middle" font-size="8" fill="#4e6a88">KEMISKINAN</text>
+          <text x="25" y="214" text-anchor="middle" font-size="10" font-weight="700" fill="#ff6b6b">${fmt(mnP,1)}%</text>
+          <text x="228" y="108" text-anchor="middle" font-size="8" fill="#ffb547" transform="rotate(54,228,108)">Kuznets Effect</text>
+          <text x="90" y="108" text-anchor="middle" font-size="8" fill="#4a9eff" transform="rotate(-54,90,108)">Growth Effect</text>
+          <text x="160" y="222" text-anchor="middle" font-size="8" fill="#ff6b6b">Redistribution</text>
+          <text x="160" y="138" text-anchor="middle" font-size="9" fill="#4e6a88">${reg} · T+${T} th</text>
+        </svg>
+        <div class="rr"><span class="rn">Growth Effect share</span><span class="rv" style="color:var(--acc)">${fmt(gS,1)}% — <span style="color:var(--muted);font-weight:400">porsi penurunan dari pertumbuhan</span></span></div>
+        <div class="rr"><span class="rn">Redistribution Effect share</span><span class="rv" style="color:var(--a)">${fmt(rS,1)}% — <span style="color:var(--muted);font-weight:400">porsi dari perubahan distribusi</span></span></div>
+        <div class="rr"><span class="rn">CI Kemiskinan P10–P90</span><span class="rv">${fmt(p10P,1)}% – ${fmt(p90P,1)}%</span></div>
+      </div>
+      <div>
+        <div class="cw"><div class="ct">Dekomposisi Datt-Ravallion</div><div style="position:relative;height:130px"><canvas id="ch-bg-d"></canvas></div>
+          <div style="font-size:10px;color:var(--muted);margin-top:6px">💡 Batang biru = efek pertumbuhan. Batang kuning = efek redistribusi (positif = ketimpangan memperlemah). Batang merah = perubahan kemiskinan total.</div>
+        </div>
+        <div class="cw"><div class="ct">Distribusi Kemiskinan Proyeksi</div><div style="position:relative;height:105px"><canvas id="ch-bg-h"></canvas></div></div>
+      </div>
+    </div>
+    ${mkInterp('bourg',[
+      {icon:'🔺',title:'Segitiga Bourguignon',body:'Tiga sudut = tiga variabel saling terhubung. Angka di sudut = nilai proyeksi. Teks di sisi = saluran pengaruh. Pertumbuhan memengaruhi kemiskinan melalui dua jalur: langsung (growth effect) dan tidak langsung melalui ketimpangan.'},
+      {icon:'📊',title:'Dekomposisi Datt-Ravallion',body:'Batang biru (Growth Effect) = penurunan kemiskinan dari kenaikan rata-rata pendapatan. Batang kuning (Redistribution Effect) = positif berarti ketimpangan memperlemah efek pertumbuhan. Jika batang kuning besar dan positif → prioritaskan kebijakan redistribusi, bukan sekadar dorong pertumbuhan.'},
+      {icon:'🎲',title:'Distribusi & Probabilitas',body:'Histogram dan panel peluang menunjukkan ketidakpastian proyeksi kemiskinan. CI P10–P90 mencakup 80% kemungkinan — rentang ini yang perlu dipersiapkan oleh kebijakan perlindungan sosial.'},
+    ])}`;
+    dc('bg-d');dc('bg-h');
+    CH['bg-d']=new Chart($('ch-bg-d'),{type:'bar',data:{labels:['Growth Effect','Redistrib. Effect','ΔPoverty Total'],datasets:[{data:[mnGe,mnRe,(mnP-p0)/p0*100],backgroundColor:['rgba(74,158,255,.45)','rgba(255,181,71,.45)','rgba(255,107,107,.45)'],borderColor:['#4a9eff','#ffb547','#ff6b6b'],borderWidth:1,borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{...GO},y:{...GO,ticks:{...GO.ticks,callback:vv=>vv.toFixed(1)+'%'}}}}});
+    CH['bg-h']=new Chart($('ch-bg-h'),{type:'bar',data:{labels:hl,datasets:[{data:hd,backgroundColor:'rgba(180,127,255,.38)',borderColor:'#b47fff',borderWidth:.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{...GO,ticks:{...GO.ticks,maxTicksLimit:7}},y:{...GO}}}});
+  });
+}
+
+/* ═══════════════════════════════════
+   MODULE 6: PEN'S PARADE + MC ENGINE
+═══════════════════════════════════ */
+const PS_N = 100;
+const PS_LABELS = Array.from({length:PS_N},(_,i)=>`P${i+1}`);
+let psBase=[], psGrowth=[], psSim=[];
+let psLayerVis={base:true,sim:true,gk1:true,gk2:true,mk:true,mc:true};
+let psMcResults=null;
+
+/* ─ Probit ─ */
+function qnorm(p){
+  if(p<=0)return -4;if(p>=1)return 4;
+  const a=[-3.969683028665376e1,2.209460984245205e2,-2.759285104469687e2,1.383577518672690e2,-3.066479806614716e1,2.506628277459239];
+  const b=[-5.447609879822406e1,1.615858368580409e2,-1.556989798598866e2,6.680131188771972e1,-1.328068155288572e1];
+  const c=[-7.784894002430293e-3,-3.223964580411365e-1,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783];
+  const d=[7.784695709041462e-3,3.224671290700398e-1,2.445134137142996,3.754408661907416];
+  const plo=0.02425,phi=1-plo;
+  if(p<plo){const r=Math.sqrt(-2*Math.log(p));return(((((c[0]*r+c[1])*r+c[2])*r+c[3])*r+c[4])*r+c[5])/(((d[0]*r+d[1])*r+d[2])*r+d[3]+1);}
+  if(p<=phi){const r=p-.5,s=r*r;return r*(((((a[0]*s+a[1])*s+a[2])*s+a[3])*s+a[4])*s+a[5])/(((((b[0]*s+b[1])*s+b[2])*s+b[3])*s+b[4])*s+1);}
+  const r=Math.sqrt(-2*Math.log(1-p));return-(((((c[0]*r+c[1])*r+c[2])*r+c[3])*r+c[4])*r+c[5])/(((d[0]*r+d[1])*r+d[2])*r+d[3]+1);
+}
+
+function psGenDefault(){
+  const mu=Math.log(590000),sig=0.54;
+  psBase=Array.from({length:PS_N},(_,i)=>Math.round(Math.exp(mu+sig*qnorm((i+0.5)/100))));
+  psGrowth=Array(PS_N).fill(5.0);
+  psSim=[...psBase];
+}
+
+function psInitTable(){
+  $('ps-ptbody').innerHTML=Array.from({length:PS_N},(_,i)=>`
+    <tr>
+      <td class="plbl" style="padding:2px 4px">P${i+1}</td>
+      <td style="padding:2px 3px"><input type="number" id="psb-${i}" value="${psBase[i]}" step="1000" style="width:100%;background:#04080f;border:0.5px solid rgba(74,158,255,.1);border-radius:2px;color:var(--text);padding:2px 4px;font-size:10px;font-family:var(--mono);outline:none"></td>
+      <td style="padding:2px 3px"><input type="number" id="psg-${i}" value="${psGrowth[i].toFixed(1)}" step="0.1" style="width:100%;background:#04080f;border:0.5px solid rgba(255,181,71,.18);border-radius:2px;padding:2px 4px;font-size:10px;font-family:var(--mono);outline:none;color:${psGrowth[i]>=0?'#00e5a0':'#ff6b6b'}"></td>
+      <td style="padding:2px 4px;font-family:var(--mono);font-size:9px;color:var(--p)" id="pssim-${i}">—</td>
+    </tr>`).join('');
+}
+
+function psSyncDOM(){
+  for(let i=0;i<PS_N;i++){
+    const bEl=$('psb-'+i),gEl=$('psg-'+i);
+    if(bEl){const bv=parseFloat(bEl.value);if(!isNaN(bv)&&bv>0)psBase[i]=bv;}
+    if(gEl){const gv=parseFloat(gEl.value);psGrowth[i]=isNaN(gv)?0:gv;gEl.style.color=psGrowth[i]>=0?'#00e5a0':'#ff6b6b';}
+  }
+}
+
+function psGetP(){
+  const gk1=parseFloat($('ps-gk1').value)||450000;
+  const inf=parseFloat($('ps-inf').value)/100;
+  const gk2=Math.round(gk1*(1+inf));
+  const mode=$('ps-mode').value;
+  const gu=parseFloat($('ps-gu').value)/100;
+  const tilt=parseFloat($('ps-tilt').value);
+  return{gk1,gk2,inf,mode,gu,tilt};
+}
+
+function psComputeSim(p){
+  psSyncDOM();
+  psSim=psBase.map((v2,i)=>{
+    const q=(i+0.5)/100;
+    const g=p.mode==='uniform'?p.gu+p.tilt*(q-.5)*.02:psGrowth[i]/100+p.tilt*(q-.5)*.02;
+    return Math.max(0,Math.round(v2*(1+g)));
+  });
+}
+
+/* ─ P0 via interpolation ─ */
+function psP0(data,gk){
+  for(let i=0;i<data.length;i++){
+    if(data[i]>=gk){
+      if(i===0)return 0;
+      const frac=(gk-data[i-1])/(data[i]-data[i-1]);
+      return parseFloat((i+frac).toFixed(3));
+    }
+  }return 100;
+}
+
+/* ─ Gini ─ */
+function psGini(data){
+  const n=data.length,s=data.reduce((a,b)=>a+b,0);
+  if(s===0)return 0;
+  let num=0;for(let i=0;i<n;i++)num+=(2*(i+1)-n-1)*data[i];
+  return parseFloat((num/(n*s)).toFixed(4));
+}
+
+/* ─ Lorenz ─ */
+function psLorenz(data){
+  const s=data.reduce((a,b)=>a+b,0);if(s===0)return Array(PS_N+1).fill(0);
+  let cum=0;const L=[0];data.forEach(v2=>{cum+=v2;L.push(parseFloat((cum/s*100).toFixed(3)));});return L;
+}
+
+/* ─ GIC ─ */
+function psGIC(b,s){return b.map((v2,i)=>v2>0?parseFloat(((s[i]-v2)/v2*100).toFixed(3)):0);}
+
+/* ─ Watts & Exit Time ─ */
+function psWatts(data,gk){
+  let W=0;data.forEach(v2=>{if(v2<gk&&v2>0)W+=Math.log(gk/v2);});
+  return W/data.length;
+}
+function psExitTime(data,gk,gicArr){
+  const W=psWatts(data,gk);if(W===0)return 0;
+  const poorIdx=data.map((_,i)=>i).filter(i=>data[i]<gk);
+  if(poorIdx.length===0)return 0;
+  const gPoor=avg(poorIdx.map(i=>gicArr[i]||0))/100;
+  if(gPoor<=0)return Infinity;
+  return parseFloat((W/gPoor).toFixed(1));
+}
+
+/* ─ Update sim column in table ─ */
+function psUpdateSimCol(){
+  for(let i=0;i<PS_N;i++){const el=$('pssim-'+i);if(el)el.textContent=psSim[i]?(psSim[i]/1000).toFixed(1)+'rb':'—';}
+}
+
+/* ─ MAIN REFRESH ─ */
+function psRefresh(){
+  const p=psGetP();
+  psComputeSim(p);
+  const p0base=psP0(psBase,p.gk1),p0sim=psP0(psSim,p.gk2);
+  const gB=psGini(psBase),gS=psGini(psSim);
+  const lB=psLorenz(psBase),lS=psLorenz(psSim);
+  const gicArr=psGIC(psBase,psSim),mnGic=avg(gicArr);
+  const poorIdx=psBase.map((_,i)=>i).filter(i=>psBase[i]<p.gk1);
+  const pegr=poorIdx.length>0?avg(poorIdx.map(i=>gicArr[i])):gicArr[0]||0;
+  const proPoor=pegr>mnGic;
+  const etSim=psExitTime(psSim,p.gk2,gicArr);
+  const W=psWatts(psSim,p.gk2);
+
+  // GK summary
+  $('ps-gk-sum').innerHTML=`<div class="rr"><span class="rn">GK1</span><span class="rv" style="color:var(--acc)">Rp${(p.gk1/1000).toFixed(0)}rb</span></div>
+    <div class="rr"><span class="rn">GK2 = GK1×(1+${(p.inf*100).toFixed(1)}%)</span><span class="rv" style="color:var(--r)">Rp${(p.gk2/1000).toFixed(0)}rb</span></div>`;
+
+  // Metrics
+  $('ps-m-gk1').textContent='Rp'+(p.gk1/1000).toFixed(0)+'rb';
+  $('ps-m-gk2').textContent='Rp'+(p.gk2/1000).toFixed(0)+'rb';
+  $('ps-m-p01').textContent=p0base.toFixed(2)+'%';
+  const p02El=$('ps-m-p02');p02El.textContent=p0sim.toFixed(2)+'%';p02El.style.color=p0sim<=p0base?'var(--g)':'var(--r)';
+  $('ps-m-gini').textContent=gB.toFixed(3)+'→'+gS.toFixed(3);
+  const etEl=$('ps-m-et');etEl.textContent=isFinite(etSim)&&etSim>0?etSim.toFixed(1)+' th':'∞';etEl.style.color=isFinite(etSim)&&etSim>0?'var(--p)':'var(--r)';
+  $('ps-ct-reg').textContent=vs('ps-reg')||'Wilayah';
+
+  // Sim summary
+  $('ps-sim-sum').innerHTML=`<div style="background:rgba(0,229,160,.04);border:0.5px solid rgba(0,229,160,.15);border-radius:6px;padding:8px 10px">
+    <div class="rr"><span class="rn">P0 Awal</span><span class="rv" style="color:var(--acc)">${p0base.toFixed(2)}%</span></div>
+    <div class="rr"><span class="rn">P0 Simulasi</span><span class="rv" style="color:${p0sim<=p0base?'var(--g)':'var(--r)'}">${p0sim.toFixed(2)}% (${p0sim<=p0base?'↓':'↑'} ${Math.abs(p0sim-p0base).toFixed(2)}pp)</span></div>
+    <div class="rr"><span class="rn">Gini Awal→Sim</span><span class="rv" style="color:${gS<=gB?'var(--g)':'var(--r)'}">${gB.toFixed(3)}→${gS.toFixed(3)}</span></div>
+    <div class="rr"><span class="rn">PEGR</span><span class="rv" style="color:${proPoor?'var(--g)':'var(--r)'}">${pegr.toFixed(2)}% ${proPoor?'✓PPG':'✗non-PPG'}</span></div>
+    <div class="rr"><span class="rn">Watts Index</span><span class="rv" style="color:var(--p)">${W.toFixed(4)}</span></div>
+    <div class="rr" style="border:none"><span class="rn">Exit Time</span><span class="rv" style="color:${isFinite(etSim)&&etSim>0?'var(--p)':'var(--r)'}">${isFinite(etSim)&&etSim>0?etSim.toFixed(1)+' th':'∞'}</span></div>
+  </div>`;
+
+  // Charts
+  psRenderParade(p,p0base,p0sim);
+  psRenderP0Dyn(p,p0base,p0sim);
+  psRenderGIC(gicArr,mnGic,pegr,proPoor,p);
+  psRenderLorenz(lB,lS,gB,gS);
+  psRenderExitTime(p,etSim,pegr);
+  psRenderDetail(p,gicArr,lB,lS);
+  psUpdateSimCol();
+  // Annotation
+  const ann=$('ps-ann');ann.style.display='block';
+  ann.innerHTML=`<b style="color:var(--a)">Perpotongan GK↔Parade = P0:</b> GK1=Rp${(p.gk1/1000).toFixed(0)}rb → <b style="color:var(--acc)">P0=${p0base.toFixed(2)}%</b>. Inflasi ${(p.inf*100).toFixed(1)}% → GK2=Rp${(p.gk2/1000).toFixed(0)}rb + parade naik ${p.mode==='uniform'?(p.gu*100).toFixed(1):'per persentil'}% → <b style="color:${p0sim<=p0base?'var(--g)':'var(--r)'}">P0 Sim=${p0sim.toFixed(2)}%</b>`;
+}
+
+/* ─ Parade Chart ─ */
+function psRenderParade(p,p0base,p0sim){
+  dc('ps-parade');
+  const ds=[];
+  if(psLayerVis.base)ds.push({label:'Baseline',data:psBase,borderColor:'#4a9eff',borderWidth:1.8,pointRadius:0,fill:false,tension:.4,order:3});
+  if(psLayerVis.sim) ds.push({label:'Simulasi',data:psSim,borderColor:'#00e5a0',borderWidth:1.8,pointRadius:0,fill:false,tension:.4,borderDash:[5,3],order:2});
+  // MC band
+  if(psLayerVis.mc&&psMcResults){
+    ds.push({label:'MC P10',data:psMcResults.p10Parade,borderColor:'rgba(180,127,255,.3)',borderWidth:1,pointRadius:0,fill:false,tension:.4,borderDash:[2,3]});
+    ds.push({label:'MC P90',data:psMcResults.p90Parade,borderColor:'rgba(180,127,255,.3)',borderWidth:1,pointRadius:0,fill:false,tension:.4,borderDash:[2,3],backgroundColor:'rgba(180,127,255,.06)',fill:'-1'});
+  }
+  if(psLayerVis.gk1)ds.push({label:`GK1 Rp${(p.gk1/1000).toFixed(0)}rb`,data:Array(PS_N).fill(p.gk1),borderColor:'rgba(74,158,255,.6)',borderWidth:1.5,borderDash:[8,5],pointRadius:0,fill:false,order:10});
+  if(psLayerVis.gk2)ds.push({label:`GK2 Rp${(p.gk2/1000).toFixed(0)}rb`,data:Array(PS_N).fill(p.gk2),borderColor:'rgba(255,107,107,.7)',borderWidth:1.5,borderDash:[8,5],pointRadius:0,fill:false,order:11});
+  if(psLayerVis.mk){
+    function mkMk(data,gk,col,p0v){const arr=Array(PS_N).fill(null);const idx=Math.min(PS_N-1,Math.max(0,Math.round(p0v)-1));arr[idx]=gk;return{data:arr,borderColor:col,backgroundColor:col,borderWidth:0,pointRadius:arr.map(v=>v!=null?10:0),pointStyle:'triangle',showLine:false,order:0,label:`▼P0=${p0v.toFixed(2)}%`};}
+    ds.push(mkMk(psBase,p.gk1,'#4a9eff',p0base));
+    ds.push(mkMk(psSim,p.gk2,'#ff6b6b',p0sim));
+  }
+  CH['ps-parade']=new Chart($('ch-ps-parade'),{type:'line',data:{labels:PS_LABELS,datasets:ds},
+    options:{responsive:true,maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:true,labels:{color:'#4e6a88',font:{size:9},boxWidth:10}}},
+      scales:{
+        x:{...GO,ticks:{...GO.ticks,maxTicksLimit:20,callback:(_,i)=>((i+1)%10===0)?`P${i+1}`:''}},
+        y:{...GO,ticks:{...GO.ticks,callback:v2=>'Rp'+(v2/1000).toFixed(0)+'rb'}}
+      }
+    }
+  });
+}
+
+/* ─ P0 Dynamics Inset ─ */
+function psRenderP0Dyn(p,p0base,p0sim){
+  dc('ps-p0dyn');
+  const infRange=Array.from({length:26},(_,i)=>i);
+  const growCur=p.mode==='uniform'?p.gu*100:avg(psGrowth);
+  const p0noG=infRange.map(inf=>{const gk=Math.round(p.gk1*(1+inf/100));return parseFloat(psP0(psBase,gk).toFixed(2));});
+  const p0wG =infRange.map(inf=>{const gk=Math.round(p.gk1*(1+inf/100));const sim=psBase.map((v2,i)=>{const q=(i+0.5)/100;const g=p.mode==='uniform'?p.gu+p.tilt*(q-.5)*.02:psGrowth[i]/100+p.tilt*(q-.5)*.02;return Math.max(0,Math.round(v2*(1+g)));});return parseFloat(psP0(sim,gk).toFixed(2));});
+  const nearIdx=infRange.findIndex(v2=>Math.abs(v2-p.inf*100)<0.6);
+  CH['ps-p0dyn']=new Chart($('ch-ps-p0dyn'),{type:'line',
+    data:{labels:infRange.map(v2=>v2+'%'),datasets:[
+      {label:'P0 (tanpa growth)',data:p0noG,borderColor:'#ff6b6b',borderWidth:2,pointRadius:0,fill:false,tension:.3},
+      {label:`P0 (growth ${growCur.toFixed(1)}%)`,data:p0wG,borderColor:'#00e5a0',borderWidth:2,pointRadius:0,fill:false,tension:.3,borderDash:[5,3]},
+      {label:'P0 Awal',data:Array(26).fill(p0base),borderColor:'rgba(74,158,255,.5)',borderWidth:1,borderDash:[8,5],pointRadius:0,fill:false},
+      {label:'★ Posisi saat ini',data:infRange.map((_,i)=>i===nearIdx?p0sim:null),borderColor:'#b47fff',backgroundColor:'#b47fff',borderWidth:0,pointRadius:infRange.map((_,i)=>i===nearIdx?9:0),showLine:false,pointStyle:'star'}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:true,labels:{color:'#4e6a88',font:{size:9},boxWidth:10}}},
+      scales:{
+        x:{...GO,title:{display:true,text:'Inflasi GK (%)',color:'#4e6a88',font:{size:9}}},
+        y:{...GO,title:{display:true,text:'P0 (%)',color:'#4e6a88',font:{size:9}},ticks:{...GO.ticks,callback:v2=>v2.toFixed(1)+'%'}}
+      }
+    }
+  });
+  const diff=nearIdx>=0?p0wG[nearIdx]-p0noG[nearIdx]:0;
+  $('ps-p0dyn-note').innerHTML=`<b style="color:var(--r)">Merah</b>=P0 tanpa growth · <b style="color:var(--g)">Hijau</b>=P0 dengan growth ${growCur.toFixed(1)}%. Manfaat growth: <b style="color:${diff<=0?'var(--g)':'var(--r)'}">${diff<=0?'P0 lebih rendah '+Math.abs(diff).toFixed(2)+'pp':'growth belum cukup +'+Math.abs(diff).toFixed(2)+'pp'}</b> pada inflasi ${(p.inf*100).toFixed(1)}%`;
+}
+
+/* ─ GIC Chart ─ */
+function psRenderGIC(gicArr,mn,pegr,proPoor,p){
+  dc('ps-gic');
+  const poorBg=psBase.map((_,i)=>psBase[i]<p.gk1?'rgba(0,229,160,.55)':'rgba(255,181,71,.42)');
+  const gicLbls=Array.from({length:PS_N},(_,i)=>(i+1)%10===0?`P${i+1}`:'');
+  CH['ps-gic']=new Chart($('ch-ps-gic'),{type:'bar',
+    data:{labels:gicLbls,datasets:[
+      {label:'GIC %',data:gicArr,backgroundColor:poorBg,borderColor:'transparent',borderWidth:0},
+      // MC GIC P10-P90 bands
+      ...(psLayerVis.mc&&psMcResults?[
+        {label:'MC P10',data:psMcResults.gicP10,type:'line',borderColor:'rgba(180,127,255,.5)',borderWidth:1,borderDash:[3,3],pointRadius:0,fill:false},
+        {label:'MC P90',data:psMcResults.gicP90,type:'line',borderColor:'rgba(180,127,255,.5)',borderWidth:1,borderDash:[3,3],pointRadius:0,fill:'-1',backgroundColor:'rgba(180,127,255,.08)'}
+      ]:[]),
+      {label:'Mean',data:Array(PS_N).fill(mn),type:'line',borderColor:'#ff6b6b',borderWidth:1.5,borderDash:[6,4],pointRadius:0,fill:false},
+      {label:'PEGR',data:Array(PS_N).fill(pegr),type:'line',borderColor:'#b47fff',borderWidth:1.5,borderDash:[3,3],pointRadius:0,fill:false}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:true,labels:{color:'#4e6a88',font:{size:9},boxWidth:10}}},
+      scales:{
+        x:{...GO,title:{display:true,text:'Persentil',color:'#4e6a88',font:{size:9}},ticks:{...GO.ticks,maxRotation:0,autoSkip:false,callback:(val,i)=>(i+1)%10===0?`P${i+1}`:''}},
+        y:{...GO,title:{display:true,text:'Growth (%)',color:'#4e6a88',font:{size:9}},ticks:{...GO.ticks,callback:v2=>v2.toFixed(1)+'%'}}
+      }
+    }
+  });
+  $('ps-gic-bdg').innerHTML=`<span class="bdg ${proPoor?'bo':'bp'}">${proPoor?'✓ Pro-Poor':'✗ Non Pro-Poor'}</span><span class="bdg bb">PEGR: ${pegr.toFixed(2)}%</span><span class="bdg bw">Mean: ${mn.toFixed(2)}%</span>${psMcResults?'<span class="bdg bpp">MC Band aktif</span>':''}`;
+}
+
+/* ─ Lorenz Chart ─ */
+function psRenderLorenz(lB,lS,gB,gS){
+  dc('ps-lorenz');
+  const dG=gS-gB;
+  CH['ps-lorenz']=new Chart($('ch-ps-lorenz'),{type:'line',
+    data:{labels:Array.from({length:PS_N+1},(_,i)=>i),datasets:[
+      {label:'Sempurna',data:Array.from({length:PS_N+1},(_,i)=>i),borderColor:'rgba(255,255,255,.12)',borderWidth:1,borderDash:[4,4],pointRadius:0,fill:false},
+      {label:`Baseline (Gini ${gB.toFixed(3)})`,data:lB,borderColor:'#4a9eff',borderWidth:2,pointRadius:0,fill:false,tension:.2},
+      {label:`Simulasi (Gini ${gS.toFixed(3)})`,data:lS,borderColor:'#00e5a0',borderWidth:2,pointRadius:0,fill:false,tension:.2,borderDash:[5,3]}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:true,labels:{color:'#4e6a88',font:{size:9},boxWidth:10}}},
+      scales:{
+        x:{...GO,ticks:{...GO.ticks,maxTicksLimit:11,callback:v2=>v2%10===0?v2:''}},
+        y:{...GO,ticks:{...GO.ticks,callback:v2=>v2+'%'}}
+      }
+    }
+  });
+  $('ps-lorenz-info').innerHTML=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:5px"><span class="bdg bb">Gini Baseline: ${gB.toFixed(3)}</span><span class="bdg ${dG<=0?'bo':'bp'}">Gini Sim: ${gS.toFixed(3)} (${dG>0?'+':''}${dG.toFixed(3)})</span><span class="bdg ${dG<=0?'bo':'bp'}">${dG<=0?'Ketimpangan ↓':'Ketimpangan ↑'}</span></div>
+  <div style="margin-top:4px"><div style="display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-bottom:2px"><span>Gini Baseline</span><span style="color:var(--acc)">${gB.toFixed(3)}</span></div>
+  <div class="gini-g"><div class="gini-f" style="width:${Math.min(100,gB*200)}%;background:var(--acc)"></div></div>
+  <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin:3px 0 2px"><span>Gini Simulasi</span><span style="color:${dG<=0?'var(--g)':'var(--r)'}">${gS.toFixed(3)}</span></div>
+  <div class="gini-g"><div class="gini-f" style="width:${Math.min(100,gS*200)}%;background:${dG<=0?'var(--g)':'var(--r)'}"></div></div></div>`;
+}
+
+/* ─ Exit Time Chart ─ */
+function psRenderExitTime(p,etSim,pegr){
+  dc('ps-et');
+  const gRange=Array.from({length:26},(_,i)=>-5+i);
+  function etAtG(data,gk,g){if(g<=0)return null;const W=psWatts(data,gk);if(W===0)return 0;const T=W/(g/100);return T>30?null:parseFloat(T.toFixed(2));}
+  const etBaseCurve=gRange.map(g=>etAtG(psBase,p.gk1,g));
+  const etSimCurve =gRange.map(g=>etAtG(psSim, p.gk2,g));
+  const curG=p.mode==='uniform'?p.gu*100:avg(psGrowth);
+  CH['ps-et']=new Chart($('ch-ps-et'),{type:'line',
+    data:{labels:gRange.map(g=>g+'%'),datasets:[
+      {label:'Exit Time Baseline',data:etBaseCurve,borderColor:'#4a9eff',borderWidth:2,pointRadius:0,fill:false,tension:.4,spanGaps:false},
+      {label:'Exit Time Simulasi',data:etSimCurve, borderColor:'#00e5a0',borderWidth:2,pointRadius:0,fill:false,tension:.4,borderDash:[5,3],spanGaps:false},
+      // MC band on exit time
+      ...(psMcResults?[
+        {label:'MC P10',data:gRange.map(g=>etAtG(psSim,p.gk2,g)?Math.max(0,(etAtG(psSim,p.gk2,g)||0)*(1-psMcResults.etCv)):null),borderColor:'rgba(180,127,255,.35)',borderWidth:1,borderDash:[3,3],pointRadius:0,fill:false,spanGaps:false},
+        {label:'MC P90',data:gRange.map(g=>etAtG(psSim,p.gk2,g)?Math.min(30,(etAtG(psSim,p.gk2,g)||0)*(1+psMcResults.etCv)):null),borderColor:'rgba(180,127,255,.35)',borderWidth:1,borderDash:[3,3],pointRadius:0,fill:'-1',backgroundColor:'rgba(180,127,255,.06)',spanGaps:false}
+      ]:[]),
+      {label:'5 th',data:Array(26).fill(5),borderColor:'rgba(255,181,71,.4)',borderWidth:1,borderDash:[4,4],pointRadius:0,fill:false},
+      {label:'10 th',data:Array(26).fill(10),borderColor:'rgba(255,107,107,.3)',borderWidth:1,borderDash:[4,4],pointRadius:0,fill:false},
+      {label:'★ Posisi Saat Ini',data:gRange.map(g=>Math.abs(g-curG)<0.6?etSim:null),borderColor:'#b47fff',backgroundColor:'#b47fff',borderWidth:0,pointRadius:gRange.map(g=>Math.abs(g-curG)<0.6?9:0),showLine:false,pointStyle:'circle'}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:true,labels:{color:'#4e6a88',font:{size:9},boxWidth:10}}},
+      scales:{
+        x:{...GO,title:{display:true,text:'Growth Rate (%)',color:'#4e6a88',font:{size:9}}},
+        y:{...GO,min:0,max:30,title:{display:true,text:'Poverty Exit Time (tahun)',color:'#4e6a88',font:{size:9}},ticks:{...GO.ticks,stepSize:5,callback:v2=>v2+' th'}}
+      }
+    }
+  });
+  const etB=etAtG(psBase,p.gk1,curG),etS=etAtG(psSim,p.gk2,curG);
+  $('ps-et-note').innerHTML=`Watts: W=Σln(z/yᵢ)/N. Exit Time = W/g_poor. Baseline: <b style="color:var(--acc)">${etB?etB.toFixed(1)+' th':'∞'}</b> · Simulasi: <b style="color:${etS&&etS<(etB||99)?'var(--g)':'var(--r)'}">${etS?etS.toFixed(1)+' th':'∞'}</b>. Garis kuning=5th, merah=10th.`;
+}
+
+/* ─ Detail Table ─ */
+function psRenderDetail(p,gicArr,lB,lS){
+  const mn=avg(gicArr);
+  $('ps-dtbody').innerHTML=Array.from({length:PS_N},(_,i)=>{
+    const g=gicArr[i],delta=psSim[i]-psBase[i],lC=(lS[i+1]||0)-(lB[i+1]||0);
+    return`<tr>
+      <td class="num" style="color:var(--muted)">P${i+1}</td>
+      <td class="num">${(psBase[i]/1000).toFixed(1)}rb</td>
+      <td><span class="bdg ${psBase[i]<p.gk1?'bp':'bo'}" style="font-size:8px">${psBase[i]<p.gk1?'M':'—'}</span></td>
+      <td class="num" style="color:${g>0?'var(--g)':'var(--r)'};font-weight:600">${g.toFixed(2)}%</td>
+      <td class="num" style="color:var(--p)">${(psSim[i]/1000).toFixed(1)}rb</td>
+      <td><span class="bdg ${psSim[i]<p.gk2?'bp':'bo'}" style="font-size:8px">${psSim[i]<p.gk2?'M':'—'}</span></td>
+      <td class="num" style="color:${delta>=0?'var(--g)':'var(--r)'}">+${(delta/1000).toFixed(1)}rb</td>
+      <td class="num" style="color:${lC>=0?'var(--g)':'var(--r)'};font-size:9px">${lC>0?'+':''}${lC.toFixed(2)}pp</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ═══ MONTE CARLO ENGINE FOR PEN'S PARADE ═══
+   A: MC Growth per persentil  → distribusi parade, P0, Gini, ExitTime
+   B: MC Inflasi/GK            → distribusi GK2, P0
+   C: Confidence band GIC      → P10/P90 tiap persentil
+═════════════════════════════════════════════ */
+function runPensMC(){
+  animProg('ps-mc-p',()=>{
+    const p=psGetP();
+    psComputeSim(p);
+    const sigG=parseFloat($('ps-mc-sg').value)/100;
+    const sigI=parseFloat($('ps-mc-si').value)/100;
+    const N=parseInt($('ps-mc-n').value)||3000;
+    const mode=p.mode;
+
+    // Per-iteration results
+    const mcP0=[],mcGini=[],mcEt=[],mcGIC=Array.from({length:PS_N},()=>[]);
+    // For parade band: store per-percentile values
+    const mcParade=Array.from({length:PS_N},()=>[]);
+
+    for(let iter=0;iter<N;iter++){
+      // A: stochastic growth per percentile
+      const simD=psBase.map((v2,i)=>{
+        const q=(i+0.5)/100;
+        let gMean;
+        if(mode==='uniform') gMean=p.gu+p.tilt*(q-.5)*.02;
+        else gMean=psGrowth[i]/100+p.tilt*(q-.5)*.02;
+        const gShock=randn()*sigG;
+        return Math.max(0,Math.round(v2*(1+gMean+gShock)));
+      });
+
+      // B: stochastic inflation → stochastic GK
+      const infShock=randn()*sigI;
+      const gk2Mc=Math.round(p.gk1*(1+p.inf+infShock));
+      const gk2Mc2=Math.max(p.gk1*0.5, gk2Mc); // floor
+
+      // Compute metrics for this iteration
+      const p0mc=psP0(simD,gk2Mc2);
+      const giniMc=psGini(simD);
+      const gicMc=psGIC(psBase,simD);
+      const etMc=psExitTime(simD,gk2Mc2,gicMc);
+
+      mcP0.push(p0mc);
+      mcGini.push(giniMc);
+      if(isFinite(etMc)&&etMc>0) mcEt.push(etMc);
+
+      // C: GIC per percentile
+      gicMc.forEach((g,i)=>mcGIC[i].push(g));
+
+      // Parade band
+      simD.forEach((v2,i)=>mcParade[i].push(v2));
+    }
+
+    // Aggregate confidence intervals
+    const gicP10=mcGIC.map(arr=>pct(arr,10));
+    const gicP90=mcGIC.map(arr=>pct(arr,90));
+    const p10Parade=mcParade.map(arr=>pct(arr,10));
+    const p90Parade=mcParade.map(arr=>pct(arr,90));
+    const etCv=mcEt.length>0?Math.sqrt(avg(mcEt.map(v2=>(v2-avg(mcEt))**2)))/avg(mcEt):0.2;
+
+    psMcResults={
+      p0Mean:avg(mcP0),p0P10:pct(mcP0,10),p0P50:pct(mcP0,50),p0P90:pct(mcP0,90),
+      giniMean:avg(mcGini),giniP10:pct(mcGini,10),giniP90:pct(mcGini,90),
+      etMean:mcEt.length>0?avg(mcEt):null,etP10:mcEt.length>0?pct(mcEt,10):null,etP90:mcEt.length>0?pct(mcEt,90):null,
+      etCv,gicP10,gicP90,p10Parade,p90Parade,N
+    };
+
+    // Show MC summary
+    const r=psMcResults;
+    $('ps-mc-sum').innerHTML=`<div class="mc-band">
+      <h5>🎲 Hasil MC (${N.toLocaleString()} iterasi)</h5>
+      <div class="rr"><span class="rn">P0 Mean [P10–P90]</span><span class="rv" style="color:var(--p)">${r.p0Mean.toFixed(2)}% [${r.p0P10.toFixed(2)}–${r.p0P90.toFixed(2)}%]</span></div>
+      <div class="rr"><span class="rn">Gini Mean [P10–P90]</span><span class="rv" style="color:var(--a)">${r.giniMean.toFixed(3)} [${r.giniP10.toFixed(3)}–${r.giniP90.toFixed(3)}]</span></div>
+      <div class="rr" style="border:none"><span class="rn">Exit Time Mean [P10–P90]</span><span class="rv" style="color:var(--p)">${r.etMean?r.etMean.toFixed(1)+' th ['+r.etP10.toFixed(1)+'–'+r.etP90.toFixed(1)+'th]':'∞'}</span></div>
+    </div>`;
+
+    // MC Metrics row
+    $('ps-mc-metrics').innerHTML=`
+      <div class="mc"><div class="ml">P0 Mean (MC)</div><div class="mv mp">${r.p0Mean.toFixed(2)}%</div><div class="ms">[${r.p0P10.toFixed(2)}–${r.p0P90.toFixed(2)}]</div></div>
+      <div class="mc"><div class="ml">Gini Mean (MC)</div><div class="mv ma">${r.giniMean.toFixed(3)}</div><div class="ms">[${r.giniP10.toFixed(3)}–${r.giniP90.toFixed(3)}]</div></div>
+      <div class="mc"><div class="ml">Exit Time (MC)</div><div class="mv mp">${r.etMean?r.etMean.toFixed(1)+' th':'∞'}</div><div class="ms">[${r.etP10?r.etP10.toFixed(1):'-'}–${r.etP90?r.etP90.toFixed(1):'-'}]</div></div>`;
+    $('ps-mc-band').style.display='block';
+
+    // Show MC charts
+    $('ps-mc-charts').style.display='grid';
+    $('ps-mc-charts2').style.display='grid';
+
+    // MC P0 histogram
+    dc('ps-mc-p0');
+    const{labels:hl0,data:hd0}=histData(mcP0);
+    CH['ps-mc-p0']=new Chart($('ch-ps-mc-p0'),{type:'bar',data:{labels:hl0,datasets:[{data:hd0,backgroundColor:'rgba(180,127,255,.45)',borderColor:'#b47fff',borderWidth:.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{...GO,ticks:{...GO.ticks,maxTicksLimit:8}},y:{...GO}}}});
+
+    // MC GIC confidence band
+    dc('ps-mc-gic');
+    const gicLbls=Array.from({length:PS_N},(_,i)=>(i+1)%10===0?`P${i+1}`:'');
+    const poorBg=psBase.map((_,i)=>psBase[i]<p.gk1?'rgba(0,229,160,.4)':'rgba(255,181,71,.3)');
+    CH['ps-mc-gic']=new Chart($('ch-ps-mc-gic'),{type:'line',
+      data:{labels:gicLbls,datasets:[
+        {label:'GIC P10',data:gicP10,borderColor:'rgba(74,158,255,.6)',borderWidth:1,pointRadius:0,fill:false,tension:.3},
+        {label:'GIC P90',data:gicP90,borderColor:'rgba(74,158,255,.6)',borderWidth:1,pointRadius:0,fill:'-1',backgroundColor:'rgba(74,158,255,.12)',tension:.3},
+        {label:'GIC Median',data:mcGIC.map(arr=>pct(arr,50)),borderColor:'#4a9eff',borderWidth:2,pointRadius:0,fill:false,tension:.3}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,labels:{color:'#4e6a88',font:{size:9},boxWidth:10}}},
+        scales:{x:{...GO,title:{display:true,text:'Persentil',color:'#4e6a88',font:{size:9}},ticks:{...GO.ticks,maxRotation:0,autoSkip:false,callback:(_,i)=>(i+1)%10===0?`P${i+1}`:''}},y:{...GO,ticks:{...GO.ticks,callback:v2=>v2.toFixed(1)+'%'}}}}
+    });
+    // Count persentil that are statistically significant pro-poor
+    const sigPoor=gicP10.filter((g10,i)=>g10>0&&psBase[i]<p.gk1).length;
+    $('ps-mc-gic-note').innerHTML=`Band biru = Confidence Interval 80% untuk GIC tiap persentil. <b style="color:var(--g)">${sigPoor} persentil miskin</b> tumbuh positif bahkan di skenario pesimis (P10 GIC &gt; 0%).`;
+
+    // MC Gini histogram
+    dc('ps-mc-gini');
+    const{labels:hlG,data:hdG}=histData(mcGini);
+    CH['ps-mc-gini']=new Chart($('ch-ps-mc-gini'),{type:'bar',data:{labels:hlG,datasets:[{data:hdG,backgroundColor:'rgba(255,181,71,.45)',borderColor:'#ffb547',borderWidth:.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{...GO,ticks:{...GO.ticks,maxTicksLimit:8}},y:{...GO}}}});
+
+    // MC Exit Time histogram
+    dc('ps-mc-et');
+    if(mcEt.length>0){
+      const{labels:hlE,data:hdE}=histData(mcEt);
+      CH['ps-mc-et']=new Chart($('ch-ps-mc-et'),{type:'bar',data:{labels:hlE,datasets:[{data:hdE,backgroundColor:'rgba(180,127,255,.45)',borderColor:'#b47fff',borderWidth:.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{...GO,ticks:{...GO.ticks,maxTicksLimit:8}},y:{...GO}}}});
+      $('ps-mc-et-note').innerHTML=`Mean ${r.etMean.toFixed(1)} th · P10: ${r.etP10.toFixed(1)} th · P90: ${r.etP90.toFixed(1)} th. Exit time mencerminkan waktu rata-rata kelompok miskin keluar kemiskinan jika growth berlanjut.`;
+    }
+
+    // Refresh parade & GIC with MC bands
+    psRefresh();
+  });
+}
+
+/* ─ PS CONTROLS ─ */
+function psOnSl(){
+  sv('ps-inf-v',+$('ps-inf').value,'%','1f');
+  sv('ps-gu-v',+$('ps-gu').value,'%','1f');
+  sv('ps-tilt-v',+$('ps-tilt').value,'','1f');
+  psRefresh();
+}
+function psModeChange(){
+  const m=$('ps-mode').value;
+  $('ps-uniform-ctrl').style.display=m==='uniform'?'block':'none';
+  $('ps-custom-note').style.display=m==='custom'?'block':'none';
+  psRefresh();
+}
+function psReset(){
+  $('ps-inf').value=5;$('ps-gu').value=5;$('ps-tilt').value=0;
+  psGrowth=Array(PS_N).fill(5.0);
+  for(let i=0;i<PS_N;i++){const el=$('psg-'+i);if(el){el.value='5.0';el.style.color='#00e5a0';}}
+  psMcResults=null;
+  $('ps-mc-band').style.display='none';
+  $('ps-mc-charts').style.display='none';
+  $('ps-mc-charts2').style.display='none';
+  psOnSl();
+}
+function psTog(id){
+  psLayerVis[id]=!psLayerVis[id];
+  $('ps-tb-'+id).classList.toggle('on',psLayerVis[id]);
+  psRefresh();
+}
+function psTerapkan(){
+  psSyncDOM();
+  $('ps-mode').value='custom';
+  $('ps-uniform-ctrl').style.display='none';
+  $('ps-custom-note').style.display='block';
+  psRefresh();
+  psUpdateSimCol();
+  const st=$('ps-apply-st');st.style.display='block';
+  st.textContent='✓ Berhasil diterapkan';
+  setTimeout(()=>st.style.display='none',3000);
+}
+function psSetAll(pct2){
+  psGrowth=Array(PS_N).fill(pct2);
+  for(let i=0;i<PS_N;i++){const el=$('psg-'+i);if(el){el.value=pct2.toFixed(1);el.style.color=pct2>=0?'#00e5a0':'#ff6b6b';}}
+}
+function psLoadFile(inp){
+  if(!inp.files.length)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1});
+      let ok=0;
+      for(let i=1;i<=100;i++){const row=rows[i];if(!row)continue;const idx=i-1;
+        if(row[1]!=null){psBase[idx]=parseFloat(row[1])||psBase[idx];}
+        if(row[2]!=null){psGrowth[idx]=parseFloat(row[2])||psGrowth[idx];}ok++;}
+      psInitTable();psRefresh();
+      alert('✓ Memuat '+ok+' baris');
+    }catch(e){alert('Format tidak dikenal. Gunakan template.');}
+  };reader.readAsArrayBuffer(inp.files[0]);
+}
+function psDlTemplate(){
+  const wb=XLSX.utils.book_new();
+  const rows=[['Persentil','Konsumsi_Baseline_(Rp/kap/bln)','Growth_Persen_(%)','Keterangan'],
+    ...Array.from({length:100},(_,i)=>[`P${i+1}`,psBase[i]||'',psGrowth[i]||5,i===0?'P1=1% termiskin':i===49?'P50=median':i===99?'P100=1% terkaya':''])];
+  const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:12},{wch:30},{wch:20},{wch:30}];
+  XLSX.utils.book_append_sheet(wb,ws,'Data');
+  const info=XLSX.utils.aoa_to_sheet([['SIMON v3.0 Template Pen\'s Parade P1-P100'],[''],['Kolom B: Konsumsi baseline Rp/kap/bln (BPS Susenas)'],['Kolom C: Growth % per persentil'],[''],['Alur: Inflasi% → GK2=GK1×(1+inf%) · Growth% → Parade baru · P0=perpotongan GK↔Parade'],['Watts Index W=(1/N)Σln(z/y) → Exit Time=W/g_poor']]);
+  XLSX.utils.book_append_sheet(wb,info,'Instruksi');
+  XLSX.writeFile(wb,'SIMON_v3_PensParade_Template.xlsx');
+}
+function psExpCSV(){
+  const p=psGetP();const gicArr=psGIC(psBase,psSim);const lB=psLorenz(psBase),lS=psLorenz(psSim);
+  const rows=[['Persentil','Baseline (Rp)','Status Baseline','Growth %','Simulasi (Rp)','Status Sim','Delta Rp','Lorenz Δ','MC P0 Band']];
+  for(let i=0;i<PS_N;i++)rows.push([`P${i+1}`,psBase[i],psBase[i]<p.gk1?'Miskin':'—',gicArr[i].toFixed(2),psSim[i],psSim[i]<p.gk2?'Miskin':'—',psSim[i]-psBase[i],((lS[i+1]||0)-(lB[i+1]||0)).toFixed(2),psMcResults?`[${psMcResults.gicP10[i].toFixed(2)},${psMcResults.gicP90[i].toFixed(2)}]`:'—']);
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,\uFEFF'+encodeURIComponent(rows.map(r=>r.join(',')).join('\n'));a.download='SIMON_v3_PensParade.csv';a.click();
+}
+/* tbtn: initialized per-module */
+
+
+/* ═══ MODULE 7: FGT ═══ */
+function runFGT(){
+  animProg('fgp',()=>{
+    const reg=vs('fg-reg'),z=v('fg-z'),mu=v('fg-mu'),gini=v('fg-gini'),gr=v('fg-g')/100,sig=v('fg-sg')/10,T=v('fg-hor'),n=v('fg-n');
+    const s2=2*Math.log(1+Math.sqrt(gini*.9));
+    const p0s=[],p1s=[],p2s=[],ws=[];const samp=400;
+    for(let i=0;i<n;i++){const muT=mu*Math.pow(1+gr+randn()*sig*.2,T),lnM=Math.log(muT)-s2/2;let _p0=0,_p1=0,_p2=0,_w=0;for(let j=0;j<samp;j++){const y=Math.exp(lnM+Math.sqrt(s2)*randn());if(y<z){_p0++;_p1+=(z-y)/z;_p2+=Math.pow((z-y)/z,2);_w+=Math.log(z/y);}}p0s.push(_p0/samp*100);p1s.push(_p1/samp*100);p2s.push(_p2/samp*100);ws.push(_w/samp);}
+    const mnP0=avg(p0s),mnP1=avg(p1s),mnP2=avg(p2s),mnW=avg(ws),exitT=gr>0?mnW/gr:99;
+    const{labels:hl0,data:hd0}=histData(p0s);const{labels:hl1,data:hd1}=histData(p1s);
+    $('fgt-res').innerHTML=`
+    <div class="four"><div class="mc"><div class="ml">P₀ Headcount</div><div class="mv mr">${fmt(mnP0,2)}%</div><div class="ms">penduduk miskin</div></div>
+    <div class="mc"><div class="ml">P₁ Poverty Gap</div><div class="mv ma">${fmt(mnP1,2)}%</div></div>
+    <div class="mc"><div class="ml">P₂ Severity</div><div class="mv mp">${fmt(mnP2,4)}</div></div>
+    <div class="mc"><div class="ml">Exit Time</div><div class="mv mb">${fmt(exitT,1)} th</div><div class="ms">Morduch</div></div></div>
+    <div class="cw"><div class="ct">FGT Summary — ${reg} · T+${T}</div>
+    <table class="tbl" style="font-size:10px"><thead><tr><th>Indikator</th><th>Proyeksi T+${T}</th><th>CI 90%</th><th>Interpretasi</th></tr></thead>
+    <tbody><tr><td><b>P₀</b></td><td class="num" style="color:var(--r)">${fmt(mnP0,2)}%</td><td class="num">${fmt(pct(p0s,5),1)}–${fmt(pct(p0s,95),1)}%</td><td>% populasi di bawah garis kemiskinan</td></tr>
+    <tr><td><b>P₁</b></td><td class="num" style="color:var(--a)">${fmt(mnP1,2)}%</td><td class="num">${fmt(pct(p1s,5),1)}–${fmt(pct(p1s,95),1)}%</td><td>Rata-rata defisit pendapatan miskin</td></tr>
+    <tr><td><b>P₂</b></td><td class="num" style="color:var(--p)">${fmt(mnP2,4)}</td><td class="num">—</td><td>Menimbang kemiskinan ekstrem lebih berat</td></tr>
+    <tr><td><b>Watts</b></td><td class="num" style="color:var(--acc)">${fmt(mnW,4)}</td><td class="num">—</td><td>Paling konsisten secara aksiomatis</td></tr>
+    <tr><td><b>Exit Time</b></td><td class="num" style="color:var(--g)">${fmt(exitT,1)} th</td><td class="num">—</td><td>= Watts / laju pertumbuhan konsumsi miskin</td></tr></tbody></table></div>
+    <div class="two"><div class="cw"><div class="ct">Distribusi P₀</div><div style="position:relative;height:150px"><canvas id="ch-fg-0"></canvas></div></div>
+    <div class="cw"><div class="ct">Distribusi P₁</div><div style="position:relative;height:150px"><canvas id="ch-fg-1"></canvas></div></div></div>`;
+    dc('fg-0');dc('fg-1');
+    CH['fg-0']=new Chart($('ch-fg-0'),{type:'bar',data:{labels:hl0,datasets:[{data:hd0,backgroundColor:'rgba(255,107,107,.4)',borderColor:'#ff6b6b',borderWidth:.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{...GO,ticks:{...GO.ticks,maxTicksLimit:8}},y:{...GO}}}});
+    CH['fg-1']=new Chart($('ch-fg-1'),{type:'bar',data:{labels:hl1,datasets:[{data:hd1,backgroundColor:'rgba(255,181,71,.4)',borderColor:'#ffb547',borderWidth:.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{...GO,ticks:{...GO.ticks,maxTicksLimit:8}},y:{...GO}}}});
+  });
+}
+
+/* ═══ MODULE 8: KUZNETS ═══ */
+function runKuznets(){
+  animProg('kzp',()=>{
+    const reg=vs('kz-reg'),y=v('kz-y'),g0=v('kz-g0'),tp=v('kz-tp'),gr=v('kz-gr')/100,cur=v('kz-cur'),sig=v('kz-sg'),T=v('kz-hor'),nP=v('kz-np');
+    function kG(yN,A){const x=yN/tp-1;return Math.max(.18,Math.min(.65,g0+A*x-A*x*x*.5));}
+    const allP=[],yArr=[y];
+    for(let p=0;p<nP;p++){let yC=y;const path=[g0];for(let t=0;t<T;t++){yC*=(1+gr+randn()*sig*3);path.push(+(Math.max(.18,Math.min(.65,kG(yC,cur)+randn()*sig))).toFixed(3));}allP.push(path);}
+    for(let t=1;t<=T;t++)yArr.push(+(y*Math.pow(1+gr,t)).toFixed(1));
+    const p10=[],p50=[],p90=[];
+    for(let t=0;t<=T;t++){const vals=allP.map(p=>p[t]);p10.push(pct(vals,10));p50.push(pct(vals,50));p90.push(pct(vals,90));}
+    const finG=allP.map(p=>p[T]),mnG=avg(finG),reached=yArr[T]>=tp;
+    const yrs=Math.ceil(Math.log(tp/y)/Math.log(1+gr));
+    const lbls=Array.from({length:T+1},(_,i)=>`T+${i}`);
+    $('kz-res').innerHTML=`
+    <div class="four"><div class="mc"><div class="ml">Gini Awal</div><div class="mv ma">${fmt(g0,3)}</div></div>
+    <div class="mc"><div class="ml">Gini T+${T}</div><div class="mv ${mnG<g0?'mg':'mr'}">${fmt(mnG,3)}</div></div>
+    <div class="mc"><div class="ml">Tahun ke Turning Point</div><div class="mv mb">${yrs} th</div></div>
+    <div class="mc"><div class="ml">Tercapai T+${T}?</div><div class="mv ${reached?'mg':'mr'}">${reached?'✓ YA':'✗ BELUM'}</div></div></div>
+    <div class="cw"><div class="ct">Trayektori Kuznets — ${reg} (${nP} paths)</div>
+    <div style="position:relative;height:220px"><canvas id="ch-kz-t"></canvas></div>
+    <div style="display:flex;gap:7px;margin-top:6px;flex-wrap:wrap"><span class="bdg bp">P90: ${fmt(pct(finG,90),3)}</span><span class="bdg bb">Median: ${fmt(pct(finG,50),3)}</span><span class="bdg bo">P10: ${fmt(pct(finG,10),3)}</span><span class="bdg ${reached?'bo':'bw'}">${reached?'Melampaui turning point':'Turning point ±'+yrs+' th lagi'}</span></div></div>
+    <div class="cw"><div class="ct">PDRB/Kap vs Turning Point (Rp juta)</div><div style="position:relative;height:155px"><canvas id="ch-kz-y"></canvas></div></div>`;
+    dc('kz-t');dc('kz-y');
+    const pDs=allP.slice(0,Math.min(15,nP)).map(p=>({data:p,borderColor:'rgba(74,158,255,0.07)',borderWidth:.7,pointRadius:0,fill:false,tension:.3}));
+    CH['kz-t']=new Chart($('ch-kz-t'),{type:'line',data:{labels:lbls,datasets:[...pDs,{label:'P10',data:p10,borderColor:'rgba(255,107,107,.7)',borderWidth:1.5,borderDash:[4,3],pointRadius:0,fill:false},{label:'Median',data:p50,borderColor:'#ffb547',borderWidth:2,pointRadius:3,fill:false},{label:'P90',data:p90,borderColor:'rgba(0,229,160,.7)',borderWidth:1.5,borderDash:[4,3],pointRadius:0,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{...GO},y:{...GO,min:.15,max:.7}}}});
+    CH['kz-y']=new Chart($('ch-kz-y'),{type:'line',data:{labels:lbls,datasets:[{label:'PDRB/Kap',data:yArr,borderColor:'#4a9eff',borderWidth:2,pointRadius:3,fill:false,tension:.3},{label:'Turning Point',data:Array(T+1).fill(tp),borderColor:'#ff6b6b',borderWidth:1,borderDash:[7,4],pointRadius:0,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,labels:{color:'#4e6a88',font:{size:9},boxWidth:12}}},scales:{x:{...GO},y:{...GO,ticks:{...GO.ticks,callback:vv=>'Rp'+vv+'jt'}}}}});
+  });
+}
+
+/* ═══ MODULE 9: SENSITIVITY ═══ */
+function runSens(){
+  animProg('sap',()=>{
+    const reg=vs('sa-reg'),base=v('sa-base'),povBase=v('sa-pov'),tptBase=v('sa-tpt');
+    const mu=v('sa-mu')/100,sig=v('sa-sig')/100,el=v('sa-el'),ok=v('sa-ok'),pt=v('sa-pt')/100,T=v('sa-hor');
+    const N=4000;
+    function simPDRB(mu2,sig2){const f=[];for(let i=0;i<N;i++){let s=base;for(let t=0;t<T;t++)s*=Math.exp((mu2-.5*sig2*sig2)+sig2*randn());f.push(s);}return avg(f);}
+    function simPov(g,inf=.035,bs=120){const net=-g*.4+inf*.3-(bs/500)*.15;const f=[];for(let i=0;i<N;i++)f.push(Math.max(0,povBase*(1+net+randn()*.08)));return avg(f);}
+    function simTPT(g,b){const d=-b*g-.035;const f=[];for(let i=0;i<N;i++)f.push(Math.max(0,tptBase*(1+d+randn()*.06)));return avg(f);}
+    const bVP=simPDRB(mu,sig),bVPov=simPov(mu),bVTPT=simTPT(mu,ok);
+    const params=[
+      {name:'Drift μ (PDRB)',base:mu*100,unit:'%',fn:v2=>Math.abs(simPDRB(v2/100,sig)-bVP)/bVP*100,color:'#4a9eff'},
+      {name:'Volatilitas σ (PDRB)',base:sig*100,unit:'%',fn:v2=>Math.abs(simPDRB(mu,v2/100)-bVP)/bVP*100,color:'#00d4ff'},
+      {name:'Elastisitas Kemiskinan',base:Math.abs(el),unit:'',fn:v2=>Math.abs(simPov(mu*v2/Math.abs(el))-bVPov)/bVPov*100,color:'#ffb547'},
+      {name:'Koefisien Okun',base:ok,unit:'',fn:v2=>Math.abs(simTPT(mu,v2)-bVTPT)/bVTPT*100,color:'#00e5a0'},
+      {name:'PDRB Growth→Pov',base:mu*100,unit:'%',fn:v2=>Math.abs(simPov(v2/100)-bVPov)/bVPov*100,color:'#ff8fab'},
+      {name:'PDRB Growth→TPT',base:mu*100,unit:'%',fn:v2=>Math.abs(simTPT(v2/100,ok)-bVTPT)/bVTPT*100,color:'#b47fff'},
+    ];
+    const results=params.map(p=>{const hi=p.fn(p.base*(1+pt)),lo=p.fn(p.base*(1-pt)),sens=Math.max(hi,lo);return{...p,hi,lo,sens};}).sort((a,b)=>b.sens-a.sens);
+    const maxS=Math.max(...results.map(r=>r.sens));
+    const cl=s=>s>20?{l:'KRITIS',c:'var(--r)'}:s>5?{l:'PENTING',c:'var(--a)'}:{l:'RENDAH',c:'var(--g)'};
+    $('sens-res').innerHTML=`
+    <div class="four"><div class="mc"><div class="ml">Parameter Paling Kritis</div><div class="mv mb" style="font-size:13px">${results[0].name}</div><div class="ms">Sensitivitas ${fmt(results[0].sens,1)}%</div></div>
+    <div class="mc"><div class="ml">PDRB Baseline</div><div class="mv mb">${fmtRp(bVP)}</div><div class="ms">Mean T+${T}</div></div>
+    <div class="mc"><div class="ml">Kemiskinan</div><div class="mv ma">${fmt(bVPov,2)}%</div><div class="ms">Mean</div></div>
+    <div class="mc"><div class="ml">TPT</div><div class="mv mg">${fmt(bVTPT,2)}%</div><div class="ms">Mean</div></div></div>
+    <div class="cw"><div class="ct">Tornado Chart — Sensitivitas ±${(pt*100).toFixed(0)}%</div>
+      ${results.map(r=>{const c=cl(r.sens);return`<div class="sens-bar"><span class="sens-lbl">${r.name}</span><div class="sens-track"><div class="sens-fill" style="width:${Math.min(100,(r.sens/maxS)*100)}%;background:${r.color}"></div></div><span class="sens-val" style="color:${c.c}">${fmt(r.sens,1)}% <span style="font-size:9px">${c.l}</span></span></div>`;}).join('')}
+    </div>
+    <div class="cw"><div class="ct">Detail</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Parameter</th><th>Baseline</th><th>Sensitivitas (+${(pt*100).toFixed(0)}%)</th><th>Sensitivitas (−${(pt*100).toFixed(0)}%)</th><th>Net</th><th>Level</th><th>Rekomendasi</th></tr></thead><tbody>
+      ${results.map(r=>{const c=cl(r.sens);return`<tr><td style="color:${r.color};font-weight:500">${r.name}</td><td class="num">${fmt(r.base,2)}${r.unit}</td><td class="num" style="color:var(--r)">+${fmt(r.hi,2)}%</td><td class="num" style="color:var(--g)">-${fmt(r.lo,2)}%</td><td class="num" style="color:${c.c};font-weight:600">${fmt(r.sens,1)}%</td><td><span class="bdg" style="background:${c.c}22;color:${c.c}">${c.l}</span></td><td style="font-size:10px;color:var(--muted)">${r.sens>20?'Kalibrasi dari data BPS':r.sens>5?'Estimasi terbaik dari literatur':'Nilai default memadai'}</td></tr>`;}).join('')}
+    </tbody></table></div></div>`;
+  });
+}
+
+/* ═══ MODULE 10: BACKTESTING ═══ */
+const BT_YRS=5;
+function initBT(){
+  $('bt-actuals').innerHTML=Array.from({length:BT_YRS},(_,i)=>`<div class="field"><label>Tahun T+${i+1} (Aktual BPS)</label><input type="number" id="bt-a${i}" value="${Math.round(14200*Math.pow(1.052,i+1))}"></div>`).join('');
+}
+function runBacktest(){
+  animProg('btp',()=>{
+    const reg=vs('bt-reg'),base=v('bt-base'),mu=v('bt-mu')/100,sig=v('bt-sig')/100,cl=v('bt-cl'),N=v('bt-n');
+    const alphaLo=(100-cl)/2,alphaHi=100-(100-cl)/2;
+    const actuals=Array.from({length:BT_YRS},(_,i)=>v('bt-a'+i));
+    const simsByYear=actuals.map((_,yr)=>{const T=yr+1;const f=[];for(let i=0;i<N;i++){let s=base;for(let t=0;t<T;t++)s*=Math.exp((mu-.5*sig*sig)+sig*randn());f.push(s);}return{mean:avg(f),lo:pct(f,alphaLo),hi:pct(f,alphaHi)};});
+    const hits=simsByYear.map((s,i)=>actuals[i]>=s.lo&&actuals[i]<=s.hi);
+    const coverRate=hits.filter(Boolean).length/BT_YRS*100;
+    const mape=avg(simsByYear.map((s,i)=>Math.abs(actuals[i]-s.mean)/actuals[i]*100));
+    const rmse=Math.sqrt(avg(simsByYear.map((s,i)=>Math.pow(actuals[i]-s.mean,2))));
+    const bias=avg(simsByYear.map((s,i)=>(s.mean-actuals[i])/actuals[i]*100));
+    const coverOk=Math.abs(coverRate-cl)<=15,mapeOk=mape<10,ok=coverOk&&mapeOk;
+    const lbls=Array.from({length:BT_YRS},(_,i)=>`T+${i+1}`);
+    $('bt-res').innerHTML=`
+    <div class="four"><div class="mc"><div class="ml">Coverage Rate</div><div class="mv ${coverOk?'mg':'mr'}">${fmt(coverRate,0)}%</div><div class="ms">Target: ${fmt(cl,0)}%</div></div>
+    <div class="mc"><div class="ml">MAPE</div><div class="mv ${mapeOk?'mg':'mr'}">${fmt(mape,2)}%</div><div class="ms">${mape<5?'Sangat Baik':mape<10?'Baik':mape<20?'Cukup':'Rekalibrasi'}</div></div>
+    <div class="mc"><div class="ml">RMSE</div><div class="mv ma">${(rmse/1000).toFixed(1)}T</div></div>
+    <div class="mc"><div class="ml">Bias</div><div class="mv ${Math.abs(bias)<5?'mg':'mr'}">${bias>0?'+':''}${fmt(bias,2)}%</div><div class="ms">${bias>0?'Over':'Under'}-estimate</div></div></div>
+    <div class="cw"><div class="ct">Backtesting: Simulasi vs Aktual — ${reg}</div><div style="position:relative;height:230px"><canvas id="ch-bt-m"></canvas></div></div>
+    <div class="cw"><div class="ct">Tabel Detail Backtesting</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Periode</th><th>Aktual BPS</th><th>Mean Sim</th><th>CI Lo</th><th>CI Hi</th><th>Error %</th><th>Dalam CI?</th></tr></thead><tbody>
+    ${simsByYear.map((s,i)=>{const err=(s.mean-actuals[i])/actuals[i]*100;return`<tr><td>T+${i+1}</td><td class="num">${(actuals[i]/1000).toFixed(1)}T</td><td class="num">${(s.mean/1000).toFixed(1)}T</td><td class="num" style="color:var(--r)">${(s.lo/1000).toFixed(1)}T</td><td class="num" style="color:var(--g)">${(s.hi/1000).toFixed(1)}T</td><td class="num" style="color:${Math.abs(err)<5?'var(--g)':Math.abs(err)<10?'var(--a)':'var(--r)'}">${err>0?'+':''}${fmt(err,2)}%</td><td><span style="color:${hits[i]?'var(--g)':'var(--r)'};font-weight:600">${hits[i]?'✓ HIT':'✗ MISS'}</span></td></tr>`;}).join('')}
+    </tbody></table></div></div>
+    <div class="box ${ok?'box-green':'box-red'}"><div class="box-hdr" onclick="tog('bt-verdict')"><h4 style="color:${ok?'var(--g)':'var(--r)'}">⚖ Verdict: ${ok?'Model LAYAK':'Model PERLU REKALIBRASI'}</h4><span id="bt-verdict-ic">▼</span></div>
+    <div class="box-body" id="bt-verdict">
+      <div class="rr"><span class="rn">${coverOk?'✅':'❌'} Coverage ${fmt(coverRate,0)}%</span><span class="rv" style="color:${coverOk?'var(--g)':'var(--r)'}">${coverOk?'Baik':coverRate<cl-15?'σ terlalu kecil, naikkan':'σ terlalu besar, turunkan'}</span></div>
+      <div class="rr"><span class="rn">${mapeOk?'✅':'❌'} MAPE ${fmt(mape,2)}%</span><span class="rv" style="color:${mapeOk?'var(--g)':'var(--r)'}">${mapeOk?'Baik':(bias>0?'Turunkan μ':'Naikkan μ')}</span></div>
+      <p style="font-size:11px;color:var(--muted);margin-top:7px">${ok?'Model dapat digunakan untuk proyeksi RKPD/RPJMD dengan mencantumkan asumsi & CI.':'Rekalibrasi μ dan/atau σ dari data historis BPS terbaru (min 8 tahun), lalu ulangi backtesting.'}</p>
+    </div></div>`;
+    dc('bt-m');
+    CH['bt-m']=new Chart($('ch-bt-m'),{type:'line',data:{labels:lbls,datasets:[
+      {label:'Aktual BPS',data:actuals.map(a=>+(a/1000).toFixed(1)),borderColor:'#ffb547',borderWidth:2.5,pointRadius:6,pointStyle:'triangle',fill:false},
+      {label:'Mean Sim',data:simsByYear.map(s=>+(s.mean/1000).toFixed(1)),borderColor:'#4a9eff',borderWidth:2,pointRadius:4,fill:false,borderDash:[4,3]},
+      {label:'CI Lo',data:simsByYear.map(s=>+(s.lo/1000).toFixed(1)),borderColor:'rgba(255,107,107,.5)',borderWidth:1,borderDash:[3,3],pointRadius:0,fill:false},
+      {label:'CI Hi',data:simsByYear.map(s=>+(s.hi/1000).toFixed(1)),borderColor:'rgba(0,229,160,.5)',borderWidth:1,borderDash:[3,3],pointRadius:0,fill:'-2',backgroundColor:'rgba(74,158,255,.06)'}
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,labels:{color:'#4e6a88',font:{size:9},boxWidth:12}}},scales:{x:{...GO},y:{...GO,ticks:{...GO.ticks,callback:vv=>vv+'T'}}}}});
+  });
+}
+
+/* ═══ INIT ═══ */
+initSec();
+psGenDefault();
+psInitTable();
+psRefresh();
+initBT();
+
+
+/* ═══ INIT ═══ */
+initSec();
+psGenDefault();
+psInitTable();
+psRefresh();
+initBT();
+</script>
+</body>
+</html>
